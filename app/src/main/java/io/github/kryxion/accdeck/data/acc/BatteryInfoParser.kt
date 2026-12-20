@@ -15,11 +15,14 @@ import kotlin.math.roundToInt
 object BatteryInfoParser {
 
     private val ONLINE_LINE_REGEX = Regex("""^([A-Za-z0-9_.-]+/online)\s*[:=\s]\s*([01])\s*$""")
+    private val POWERED_LINE_REGEX =
+        Regex("""^(AC|USB|Wireless|Dock)\s+powered\s*:\s*(true|false)\s*$""", RegexOption.IGNORE_CASE)
     private val NUMERIC_UNIT_REGEX = Regex("""^([+-]?\d+(?:[.,]\d+)?)\s*([A-Za-z%℃°℉]*)$""")
 
     fun parse(rawOutput: String): BatteryTelemetry {
         val normalizedFields = linkedMapOf<String, String>()
-        val onlineSupplies = linkedMapOf<String, Boolean>()
+        val explicitOnlineSupplies = linkedMapOf<String, Boolean>()
+        val poweredSupplies = linkedMapOf<String, Boolean>()
 
         var upperEqCount = 0
         var lowerEqCount = 0
@@ -33,12 +36,20 @@ object BatteryInfoParser {
             if (onlineMatch != null) {
                 val supplyName = onlineMatch.groupValues[1].substringBefore("/online")
                 val isOnline = onlineMatch.groupValues[2] == "1"
-                onlineSupplies[supplyName] = isOnline
+                explicitOnlineSupplies[supplyName] = isOnline
                 if (line.contains(' ') && !line.contains(':')) {
                     spaceSepCount++
                 } else if (line.contains(':')) {
                     lowerEqCount++
                 }
+                continue
+            }
+
+            val poweredMatch = POWERED_LINE_REGEX.matchEntire(line)
+            if (poweredMatch != null) {
+                val supplyName = poweredMatch.groupValues[1].lowercase()
+                val isPowered = poweredMatch.groupValues[2].equals("true", ignoreCase = true)
+                poweredSupplies[supplyName] = isPowered
                 continue
             }
 
@@ -98,6 +109,13 @@ object BatteryInfoParser {
         val powerSupplyWatts = parsePlainDouble(normalizedFields["power_supply_watts"])
         val consumedWatts = parsePlainDouble(normalizedFields["consumed_watts"])
 
+        // online 行优先；当 ACC 未输出 `*/online` 行（如 v2023.10.16）时，以 Battery Service `* powered` 标志补充。
+        val effectiveOnlineSupplies = if (explicitOnlineSupplies.isNotEmpty()) {
+            explicitOnlineSupplies
+        } else {
+            poweredSupplies
+        }
+
         return BatteryTelemetry(
             capacityPercent = capacityPercent,
             status = status,
@@ -110,7 +128,8 @@ object BatteryInfoParser {
             temperatureCelsius = temperatureCelsius,
             chargerTempCelsius = chargerTempCelsius,
             cycleCount = cycleCount,
-            onlineSupplies = onlineSupplies.toMap(),
+            onlineSupplies = effectiveOnlineSupplies.toMap(),
+            poweredSupplies = poweredSupplies.toMap(),
             powerSupplyAmps = powerSupplyAmps,
             powerSupplyVolts = powerSupplyVolts,
             powerSupplyWatts = powerSupplyWatts,
@@ -150,9 +169,16 @@ object BatteryInfoParser {
         val unit = match.groupValues[2]
 
         return when {
-            unit.equals("mA", ignoreCase = true) -> value
-            unit.equals("uA", ignoreCase = true) || unit.equals("µA", ignoreCase = true) -> value / 1000.0
-            unit.equals("A", ignoreCase = true) -> value * 1000.0
+            unit.equals("mA", ignoreCase = true) ||
+                unit.equals("milliamps", ignoreCase = true) ||
+                unit.equals("milliamp", ignoreCase = true) -> value
+            unit.equals("uA", ignoreCase = true) ||
+                unit.equals("µA", ignoreCase = true) ||
+                unit.equals("microamps", ignoreCase = true) ||
+                unit.equals("microamp", ignoreCase = true) -> value / 1000.0
+            unit.equals("A", ignoreCase = true) ||
+                unit.equals("Amps", ignoreCase = true) ||
+                unit.equals("Amp", ignoreCase = true) -> value * 1000.0
             unit.isEmpty() -> {
                 val hasFraction = numberStr.contains('.') || numberStr.contains(',')
                 val absVal = abs(value)
@@ -178,9 +204,16 @@ object BatteryInfoParser {
         val unit = match.groupValues[2]
 
         return when {
-            unit.equals("mV", ignoreCase = true) -> value
-            unit.equals("uV", ignoreCase = true) || unit.equals("µV", ignoreCase = true) -> value / 1000.0
-            unit.equals("V", ignoreCase = true) -> value * 1000.0
+            unit.equals("mV", ignoreCase = true) ||
+                unit.equals("millivolts", ignoreCase = true) ||
+                unit.equals("millivolt", ignoreCase = true) -> value
+            unit.equals("uV", ignoreCase = true) ||
+                unit.equals("µV", ignoreCase = true) ||
+                unit.equals("microvolts", ignoreCase = true) ||
+                unit.equals("microvolt", ignoreCase = true) -> value / 1000.0
+            unit.equals("V", ignoreCase = true) ||
+                unit.equals("Volts", ignoreCase = true) ||
+                unit.equals("Volt", ignoreCase = true) -> value * 1000.0
             unit.isEmpty() -> {
                 val absVal = abs(value)
                 when {
@@ -205,9 +238,16 @@ object BatteryInfoParser {
         val unit = match.groupValues[2]
 
         return when {
-            unit.equals("mW", ignoreCase = true) -> value
-            unit.equals("uW", ignoreCase = true) || unit.equals("µW", ignoreCase = true) -> value / 1000.0
-            unit.equals("W", ignoreCase = true) -> value * 1000.0
+            unit.equals("mW", ignoreCase = true) ||
+                unit.equals("milliwatts", ignoreCase = true) ||
+                unit.equals("milliwatt", ignoreCase = true) -> value
+            unit.equals("uW", ignoreCase = true) ||
+                unit.equals("µW", ignoreCase = true) ||
+                unit.equals("microwatts", ignoreCase = true) ||
+                unit.equals("microwatt", ignoreCase = true) -> value / 1000.0
+            unit.equals("W", ignoreCase = true) ||
+                unit.equals("Watts", ignoreCase = true) ||
+                unit.equals("Watt", ignoreCase = true) -> value * 1000.0
             unit.isEmpty() -> {
                 val absVal = abs(value)
                 when {

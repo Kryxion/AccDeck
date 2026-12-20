@@ -78,8 +78,21 @@ object AccConfigParser {
         }
 
         val accVersionCode = fields["acc_version"]?.toIntOrNull() ?: detectedVersionCode
-        val supportsResumeTemp = "resume_temp" in fields
+        val parsedMaxTemp = fields["max_temp"]?.toIntOrNull()
+        val rawResumeTemp = fields["resume_temp"]?.toIntOrNull()
+        val parsedMaxTempPause = fields["max_temp_pause"]?.toIntOrNull()
+
+        // v2023.10.16 兼容：旧版打印 `resume_temp` 时会同步旧暂停秒数字段 `max_temp_pause`。
+        // 当两者同值且 `resume_temp >= max_temp` 时判定为旧版别名同步，避免误触发 rt < mt 校验。
+        val isLegacyResumeTempAlias = rawResumeTemp != null &&
+            parsedMaxTempPause != null &&
+            parsedMaxTemp != null &&
+            rawResumeTemp == parsedMaxTempPause &&
+            rawResumeTemp >= parsedMaxTemp
+
+        val supportsResumeTemp = ("resume_temp" in fields) && !isLegacyResumeTempAlias
         val usesLegacyMaxTempPause = !supportsResumeTemp && ("max_temp_pause" in fields)
+        val effectiveResumeTemp = if (isLegacyResumeTempAlias) null else rawResumeTemp
 
         val capabilities = AccCapabilities(
             supportsResumeTemp = supportsResumeTemp,
@@ -116,7 +129,16 @@ object AccConfigParser {
             ?.filter { it.isNotEmpty() }
             ?: emptyList()
 
-        val unknownFields = fields.filterKeys { it !in KNOWN_KEYS }
+        val unknownFields = buildMap {
+            fields.forEach { (key, value) ->
+                if (key !in KNOWN_KEYS) {
+                    put(key, value)
+                }
+            }
+            if (isLegacyResumeTempAlias) {
+                fields["resume_temp"]?.let { put("resume_temp_legacy_alias", it) }
+            }
+        }
 
         return AccConfigSnapshot(
             accVersionCode = accVersionCode,
@@ -126,9 +148,9 @@ object AccConfigParser {
             pauseCapacity = fields["pause_capacity"]?.toIntOrNull(),
             capacityMask = parseBooleanOrNull(fields["capacity_mask"]),
             cooldownTemp = fields["cooldown_temp"]?.toIntOrNull(),
-            maxTemp = fields["max_temp"]?.toIntOrNull(),
-            resumeTemp = fields["resume_temp"]?.toIntOrNull(),
-            maxTempPauseSeconds = fields["max_temp_pause"]?.toIntOrNull(),
+            maxTemp = parsedMaxTemp,
+            resumeTemp = effectiveResumeTemp,
+            maxTempPauseSeconds = parsedMaxTempPause,
             shutdownTemp = fields["shutdown_temp"]?.toIntOrNull(),
             cooldownChargeSeconds = fields["cooldown_charge"]?.toIntOrNull(),
             cooldownPauseSeconds = fields["cooldown_pause"]?.toIntOrNull(),

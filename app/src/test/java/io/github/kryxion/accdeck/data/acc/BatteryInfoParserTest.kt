@@ -148,4 +148,71 @@ usb/online 1
         assertNull(info.status)
         assertFalse(info.isExternalPowerOnline)
     }
+
+    @Test
+    fun parse_fullWordUnitsCaseInsensitive_prefersTrailingFormattedLines() {
+        val raw = """
+CAPACITY=60
+CURRENT_NOW=-15000
+VOLTAGE_NOW=7890000
+CURRENT_NOW=-0.01 amps
+VOLTAGE_NOW=7.89 VOLTS
+POWER_NOW=-0.08 Watts
+"""
+        val info = BatteryInfoParser.parse(raw)
+        assertEquals(-10.0, info.currentMa!!, 0.01)
+        assertEquals(7890.0, info.voltageMv!!, 0.01)
+        assertEquals(-80.0, info.powerMw!!, 0.01)
+    }
+
+    @Test
+    fun parse_externalPowerOnlinePriority_onlineBeatsPoweredBeatsChargeType() {
+        // 1) online 行优先于 powered 标志（即使 AC powered: true，只要 */online 全为 0 则离线）
+        val onlineOverridesPowered = """
+Battery Service
+  AC powered: true
+  USB powered: false
+Uevent
+  CAPACITY=60
+  STATUS=Discharging
+  CHARGE_TYPE=USB_PD
+usb/online 0
+ac/online 0
+wireless/online 0
+"""
+        val info1 = BatteryInfoParser.parse(onlineOverridesPowered)
+        assertFalse(info1.isExternalPowerOnline)
+        assertTrue(info1.activeOnlineSupplies.isEmpty())
+
+        // 2) 无 */online 行时，powered 标志优先于 CHARGE_TYPE 兜底（全 false 即使有 CHARGE_TYPE 也判离线）
+        val poweredOverridesChargeType = """
+Battery Service
+  AC powered: false
+  USB powered: false
+  Wireless powered: false
+  Dock powered: false
+Uevent
+  CAPACITY=60
+  STATUS=Discharging
+  CHARGE_TYPE=BBC
+"""
+        val info2 = BatteryInfoParser.parse(poweredOverridesChargeType)
+        assertFalse(info2.isExternalPowerOnline)
+        assertTrue(info2.activeOnlineSupplies.isEmpty())
+
+        // 3) 无 */online 行且无 CHARGE_TYPE 时，Wireless powered: true 仍正确判在线
+        val poweredWirelessOnly = """
+Battery Service
+  AC powered: false
+  USB powered: false
+  Wireless powered: true
+  Dock powered: false
+Uevent
+  CAPACITY=60
+  STATUS=Idle
+"""
+        val info3 = BatteryInfoParser.parse(poweredWirelessOnly)
+        assertTrue(info3.isExternalPowerOnline)
+        assertEquals(listOf("wireless"), info3.activeOnlineSupplies)
+    }
 }

@@ -146,4 +146,18 @@ resume_capacity=70
         assertTrue(catalog.verifiedSwitches.isEmpty())
         assertEquals(4, catalog.candidateSwitches.size)
     }
+
+    @Test
+    fun parse_modernResumeTempBelowMaxTemp_preservesResumeTempEvenWhenMaxTempPausePresent() {
+        val v2024 = AccConfigParser.parse(AccFixtures.CONFIG_V2024_4_26_RC)
+        assertTrue(v2024.capabilities.supportsResumeTemp)
+        assertFalse(v2024.capabilities.usesLegacyMaxTempPause)
+        assertEquals(42, v2024.resumeTemp)
+        assertEquals(60, v2024.maxTempPauseSeconds)
+
+        val v2025 = AccConfigParser.parse(AccFixtures.CONFIG_V2025_5_18_DEV)
+        assertTrue(v2025.capabilities.supportsResumeTemp)
+        assertEquals(40, v2025.resumeTemp)
+        assertNull(v2025.maxTempPauseSeconds)
+    }
 }

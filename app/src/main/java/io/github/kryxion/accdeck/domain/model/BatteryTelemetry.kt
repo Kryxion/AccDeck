@@ -17,6 +17,7 @@ data class BatteryTelemetry(
     val chargerTempCelsius: Double? = null,
     val cycleCount: Int? = null,
     val onlineSupplies: Map<String, Boolean> = emptyMap(),
+    val poweredSupplies: Map<String, Boolean> = emptyMap(),
     val powerSupplyAmps: Double? = null,
     val powerSupplyVolts: Double? = null,
     val powerSupplyWatts: Double? = null,
@@ -26,8 +27,10 @@ data class BatteryTelemetry(
 ) {
     /**
      * 通用外接供电在线判定（ADR-0010）：
+     * 优先级：`<supply>/online` 行（或由其补充的 `onlineSupplies`） > Battery Service `* powered` 标志 > `CHARGE_TYPE` 兜底。
      * - 任意 `<supply>/online == 1`（排除 bms）；
-     * - 或当旧版 ACC 未输出 `<supply>/online` 时，若 `chargeType` 非空且非 `N/A`/`None`/`Unknown` 亦视为外接在线。
+     * - 当无 `<supply>/online` 行时，采信 Battery Service 段的 AC/USB/Wireless/Dock powered 标志；
+     * - 两者均缺失时，若 `chargeType` 非空且非 `N/A`/`None`/`Unknown` 视为外接在线。
      */
     val isExternalPowerOnline: Boolean
         get() {
@@ -35,6 +38,9 @@ data class BatteryTelemetry(
                 return onlineSupplies.any { (name, online) ->
                     online && !name.contains("bms", ignoreCase = true)
                 }
+            }
+            if (poweredSupplies.isNotEmpty()) {
+                return poweredSupplies.any { (_, powered) -> powered }
             }
             val normalizedType = chargeType?.trim().orEmpty()
             return normalizedType.isNotEmpty() &&
@@ -47,10 +53,13 @@ data class BatteryTelemetry(
      * 当前在线的供电口名称列表（用于透明展示判定依据）。
      */
     val activeOnlineSupplies: List<String>
-        get() = onlineSupplies
-            .filter { (name, online) -> online && !name.contains("bms", ignoreCase = true) }
-            .keys
-            .sorted()
+        get() {
+            val effective = if (onlineSupplies.isNotEmpty()) onlineSupplies else poweredSupplies
+            return effective
+                .filter { (name, online) -> online && !name.contains("bms", ignoreCase = true) }
+                .keys
+                .sorted()
+        }
 }
 
 /**

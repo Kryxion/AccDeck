@@ -68,8 +68,18 @@ class RootShellExecutor : ShellExecutor {
     }
 
     override suspend fun isRootGranted(): Boolean = withContext(Dispatchers.IO) {
+        val cached = Shell.getCachedShell()
+        if (cached != null && !cached.isRoot) {
+            closeQuietly(cached)
+        }
         val shell = Shell.getShell()
-        shell.isRoot
+        if (shell.isRoot) {
+            return@withContext true
+        }
+        // 未授权时关闭 libsu 缓存的非 Root Shell 再重试一次，避免用户在 Root 管理器授权后必须重启进程
+        closeQuietly(shell)
+        val retried = Shell.getShell()
+        retried.isRoot
     }
 
     override suspend fun exec(command: String): ShellResult = withContext(Dispatchers.IO) {
