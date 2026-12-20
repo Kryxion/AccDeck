@@ -17,7 +17,7 @@
    - **`minSdk = 26`**（Android 8.0 Oreo）：淘汰 MultiDex、`legacy-support-v4` 与低版本兼容分支，同时覆盖现役绝大多数 Root 设备（含小米 10 Ultra 各类 Android 10–16 ROM）。
    - **`compileSdk = 36`、`targetSdk = 36`**（Android 16）：尽管首发渠道（GitHub Releases / IzzyOnDroid / F-Droid）不受 Google Play 2026-08-31 的 API 36 硬期限限制，但本项目是全新 Jetpack Compose + Material 3 界面，天生适配 Edge-to-Edge（`enableEdgeToEdge()` + `Scaffold` Insets）、`OnBackPressedDispatcher` 预测性返回与响应式大屏布局；一步锁定 API 36 可避免 2026–2027 二次行为迁移，也消除 Android 16 设备上的“旧版目标 SDK”警告。
 2. **锁定自洽的阶段 1 构建工具链矩阵**：
-   - **JDK**：`17+`（`jvmTarget = 17`；本机 JDK 21，阶段 1 实测确认）
+   - **JDK**：`17+`（`jvmTarget = 17`；本机 JDK 21 已实测构建通过）
    - **Gradle Wrapper**：**`8.13`**（AGP 8.13.2 官方默认；兼容 `8.14.x`）
    - **Android Gradle Plugin**：**`8.13.2`**（AGP 8 最终稳定版；**AGP 9.x 列为后续独立升级项**，不在阶段 1 一步跨越）
    - **Kotlin Gradle Plugin**：**`2.3.20`**（配套官方编译器插件 `org.jetbrains.kotlin.plugin.compose` 与 `org.jetbrains.kotlin.plugin.serialization`）

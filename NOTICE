@@ -1,0 +1,41 @@
+AccDeck
+Copyright (C) 2026 Kryxion
+
+This project is an unofficial fork of AccA (Advanced Charging Controller App),
+licensed under the GNU General Public License v3.0 or later (GPL-3.0-or-later).
+See the LICENSE file for the full license text.
+
+===============================================================================
+Upstream Attribution
+===============================================================================
+
+AccA (Advanced Charging Controller App)
+Repository: https://github.com/MatteCarra/AccA
+Copyright 2019-2021, MatteCarra, Squabbi, VR25
+License: GNU General Public License v3.0 or later
+
+AccDeck uses an independent Android application ID (io.github.kryxion.accdeck)
+to avoid conflicting with upstream mattecarra.accapp installations.
+
+===============================================================================
+Backend Attribution
+===============================================================================
+
+ACC (Advanced Charging Controller)
+Repository: https://github.com/VR-25/acc
+Author: VR-25
+License: GNU General Public License v3.0 or later
+
+AccDeck acts strictly as a graphical frontend for an existing ACC installation
+and does not modify, fork, or bundle the ACC daemon.
+
+===============================================================================
+Contributors & Translators Acknowledgment
+===============================================================================
+
+AccDeck acknowledges and thanks all upstream MatteCarra/AccA contributors and
+Crowdin community translators (including Matteo Carrara, VR-25, nialone,
+noobww, ph03nix-x, XiaoRealLee, and all Crowdin translation contributors).
+
+In accordance with GPL-3.0, the complete upstream Git commit history and the
+unmodified upstream `develop` branch are preserved in this repository.
