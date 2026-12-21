@@ -96,6 +96,65 @@ class DataStorePersistenceTest {
     }
 
     @Test
+    fun preferencesRepository_stage3bUiAndTempDefaultsPersist() = runTest {
+        val store = InMemoryPreferencesDataStore()
+        val repo = PreferencesRepository(store)
+
+        val defaults = repo.preferences.first()
+        assertEquals("peach", defaults.selectedThemeId)
+        assertTrue(defaults.showHomeTelemetryRow)
+        assertTrue(defaults.showHomeQuickOnce)
+        assertEquals(40, defaults.savedTempControl.cooldownTemp)
+        assertEquals(45, defaults.savedTempControl.maxTemp)
+        assertEquals(40, defaults.savedTempControl.resumeTemp)
+        assertEquals(90, defaults.savedTempControl.maxTempPauseSeconds)
+        assertEquals(65, defaults.savedTempControl.shutdownTemp)
+        assertTrue(defaults.switchRemarks.isEmpty())
+        assertTrue(defaults.switchOrder.isEmpty())
+
+        repo.setSelectedThemeId("sakura")
+        repo.setCustomPalette(
+            CustomPaletteColors(
+                bgHex = "#faf4f8",
+                surfaceHex = "#f1e3ec",
+                accentHex = "#d89ec4",
+                textHex = "#513847",
+            ),
+        )
+        repo.setHomeSlotVisibility(showTelemetryRow = false, showQuickOnce = true)
+        repo.setSavedTempControl(
+            SavedTempControlDefaults(
+                cooldownTemp = 42,
+                maxTemp = 48,
+                maxTempPauseSeconds = 120,
+                resumeTemp = 43,
+            ),
+        )
+        repo.setSwitchRemark("bbc/charging_enabled 1 0", "主力旁路")
+        repo.setSwitchOrder(listOf("battery/input_suspend 0 1", "bbc/charging_enabled 1 0"))
+
+        val updated = repo.preferences.first()
+        assertEquals("sakura", updated.selectedThemeId)
+        assertEquals("#FAF4F8", updated.customPalette.bgHex)
+        assertEquals("#D89EC4", updated.customPalette.accentHex)
+        assertFalse(updated.showHomeTelemetryRow)
+        assertTrue(updated.showHomeQuickOnce)
+        assertEquals(42, updated.savedTempControl.cooldownTemp)
+        assertEquals(48, updated.savedTempControl.maxTemp)
+        assertEquals(120, updated.savedTempControl.maxTempPauseSeconds)
+        assertEquals(43, updated.savedTempControl.resumeTemp)
+        assertEquals("主力旁路", updated.switchRemarks["bbc/charging_enabled 1 0"])
+        assertEquals(
+            listOf("battery/input_suspend 0 1", "bbc/charging_enabled 1 0"),
+            updated.switchOrder,
+        )
+
+        // 清空备注应移除键
+        repo.setSwitchRemark("bbc/charging_enabled 1 0", "   ")
+        assertFalse(repo.preferences.first().switchRemarks.containsKey("bbc/charging_enabled 1 0"))
+    }
+
+    @Test
     fun profilesRepository_crudAndJsonSerializationRoundTripOnDisk() = runTest {
         val file = File(tempFolder.root, "test_profiles.json")
         val scope1 = CoroutineScope(Dispatchers.IO + SupervisorJob())

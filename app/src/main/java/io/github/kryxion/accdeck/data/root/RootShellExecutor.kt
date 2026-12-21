@@ -6,9 +6,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.resume
 
 /**
  * 单次 Root Shell 命令执行结果。
@@ -98,33 +101,79 @@ class RootShellExecutor : ShellExecutor {
         require(timeoutMs > 0L) { "timeoutMs must be positive" }
         return withContext(Dispatchers.IO) {
             val isolatedShell = buildIsolatedRootShell()
+            val streamChildPid = AtomicInteger(-1)
+            val streamShellPid = AtomicInteger(-1)
+            val cleanedUp = java.util.concurrent.atomic.AtomicBoolean(false)
+            val stdout = java.util.Collections.synchronizedList(mutableListOf<String>())
+            val stderr = java.util.Collections.synchronizedList(mutableListOf<String>())
+
+            fun cleanupTrackedAndClose() {
+                if (!cleanedUp.compareAndSet(false, true)) return
+                val childPid = streamChildPid.get()
+                val shellPid = streamShellPid.get()
+                if (childPid > 1) {
+                    terminateTrackedProcessTreeAsync(rootPid = childPid, includeRoot = true)
+                } else if (shellPid > 1) {
+                    terminateTrackedProcessTreeAsync(rootPid = shellPid, includeRoot = false)
+                }
+                closeQuietly(isolatedShell)
+            }
+
             try {
-                val stdout = mutableListOf<String>()
-                val stderr = mutableListOf<String>()
-                val job = isolatedShell.newJob().add(command).to(stdout, stderr)
-                val finished = withTimeoutOrNull(timeoutMs) {
-                    withContext(Dispatchers.IO) {
-                        job.exec()
+                val wrapped = buildTrackedStreamCommand(command)
+                val callbackList = object : com.topjohnwu.superuser.CallbackList<String>() {
+                    override fun onAddElement(e: String) {
+                        when {
+                            e.startsWith(STREAM_SHELL_PID_MARKER) -> {
+                                e.removePrefix(STREAM_SHELL_PID_MARKER).trim().toIntOrNull()?.let { pid ->
+                                    if (pid > 1) streamShellPid.set(pid)
+                                }
+                            }
+                            e.startsWith(STREAM_CHILD_PID_MARKER) -> {
+                                e.removePrefix(STREAM_CHILD_PID_MARKER).trim().toIntOrNull()?.let { pid ->
+                                    if (pid > 1) streamChildPid.set(pid)
+                                }
+                            }
+                            else -> stdout.add(e)
+                        }
                     }
                 }
+
+                // 使用非阻塞 job.submit + suspendCancellableCoroutine，避免阻塞 job.exec() 卡死 withTimeoutOrNull
+                val finished = withTimeoutOrNull(timeoutMs) {
+                    suspendCancellableCoroutine<Shell.Result> { cont ->
+                        cont.invokeOnCancellation {
+                            cleanupTrackedAndClose()
+                        }
+                        isolatedShell.newJob()
+                            .add(wrapped)
+                            .to(callbackList, stderr)
+                            .submit { result ->
+                                if (cont.isActive) {
+                                    cont.resume(result)
+                                }
+                            }
+                    }
+                }
+
                 if (finished == null) {
-                    closeQuietly(isolatedShell)
+                    cleanupTrackedAndClose()
                     ShellResult(
                         exitCode = EXIT_CODE_TIMEOUT,
-                        stdout = stdout.toList(),
-                        stderr = stderr.toList(),
+                        stdout = synchronized(stdout) { stdout.toList() },
+                        stderr = synchronized(stderr) { stderr.toList() },
                         timedOut = true,
                     )
                 } else {
                     ShellResult(
                         exitCode = finished.code,
-                        stdout = stdout.toList(),
-                        stderr = stderr.toList(),
+                        stdout = synchronized(stdout) { stdout.toList() },
+                        stderr = synchronized(stderr) { stderr.toList() },
                         timedOut = false,
                     )
                 }
             } catch (ce: CancellationException) {
-                closeQuietly(isolatedShell)
+                cleanupTrackedAndClose()
                 throw ce
             } finally {
                 closeQuietly(isolatedShell)
@@ -134,21 +183,56 @@ class RootShellExecutor : ShellExecutor {
 
     override fun streamIsolated(command: String): Flow<String> = callbackFlow {
         val isolatedShell = withContext(Dispatchers.IO) { buildIsolatedRootShell() }
+        val streamChildPid = java.util.concurrent.atomic.AtomicInteger(-1)
+        val streamShellPid = java.util.concurrent.atomic.AtomicInteger(-1)
+
+        val wrappedCommand = buildTrackedStreamCommand(command)
         val callbackList = object : com.topjohnwu.superuser.CallbackList<String>() {
             override fun onAddElement(e: String) {
-                trySend(e)
+                when {
+                    e.startsWith(STREAM_SHELL_PID_MARKER) -> {
+                        e.removePrefix(STREAM_SHELL_PID_MARKER).trim().toIntOrNull()?.let { pid ->
+                            if (pid > 1) streamShellPid.set(pid)
+                        }
+                    }
+                    e.startsWith(STREAM_CHILD_PID_MARKER) -> {
+                        e.removePrefix(STREAM_CHILD_PID_MARKER).trim().toIntOrNull()?.let { pid ->
+                            if (pid > 1) streamChildPid.set(pid)
+                        }
+                    }
+                    else -> trySend(e)
+                }
             }
         }
         val stderr = mutableListOf<String>()
         isolatedShell.newJob()
-            .add(command)
+            .add(wrappedCommand)
             .to(callbackList, stderr)
             .submit {
                 close()
             }
 
         awaitClose {
+            val childPid = streamChildPid.get()
+            val shellPid = streamShellPid.get()
+            if (childPid > 1) {
+                terminateTrackedProcessTreeAsync(rootPid = childPid, includeRoot = true)
+            } else if (shellPid > 1) {
+                terminateTrackedProcessTreeAsync(rootPid = shellPid, includeRoot = false)
+            }
             closeQuietly(isolatedShell)
+        }
+    }
+
+    private fun terminateTrackedProcessTreeAsync(rootPid: Int, includeRoot: Boolean) {
+        if (rootPid <= 1) return
+        val cleanupCmd = buildKillProcessTreeCommand(rootPid = rootPid, includeRoot = includeRoot)
+        runCatching {
+            // 使用独立短生命周期 Shell 提交清理，避免阻塞或受全局共享 Shell 队列影响
+            val reaper = buildIsolatedRootShell()
+            reaper.newJob().add(cleanupCmd).submit {
+                closeQuietly(reaper)
+            }
         }
     }
 
@@ -170,6 +254,48 @@ class RootShellExecutor : ShellExecutor {
     companion object {
         const val EXIT_CODE_TIMEOUT = 124
         private const val DEFAULT_SHELL_INIT_TIMEOUT_SECONDS = 10L
+        private const val STREAM_SHELL_PID_MARKER = "__ACCDECK_STREAM_SHELL_PID__="
+        private const val STREAM_CHILD_PID_MARKER = "__ACCDECK_STREAM_CHILD_PID__="
+
+        /**
+         * 包装流式命令，记录本次流自己的 Shell PID 与子进程 PID，确保关闭时仅精准回收本次流拉起的进程树（如 acc -T -> tail -F）。
+         */
+        internal fun buildTrackedStreamCommand(command: String): String =
+            "printf '%s%s\\n' '$STREAM_SHELL_PID_MARKER' \"$$\"; " +
+                "( $command ) & _accdeck_cpid=$!; " +
+                "printf '%s%s\\n' '$STREAM_CHILD_PID_MARKER' \"\$_accdeck_cpid\"; " +
+                "wait \"\$_accdeck_cpid\""
+
+        /**
+         * 纯 POSIX sh 递归按 `/proc/<pid>/stat` PPID 链收集并终止指定根 PID 的进程子树，零 awk/pkill 依赖，绝不误杀其他进程。
+         */
+        internal fun buildKillProcessTreeCommand(rootPid: Int, includeRoot: Boolean = true): String {
+            require(rootPid > 1) { "rootPid must be > 1" }
+            val appendRoot = if (includeRoot) "_accdeck_targets=\"\$_accdeck_targets $rootPid\"; " else ""
+            return "_accdeck_targets=''; " +
+                "_accdeck_walk() { " +
+                "local _p=\"\$1\" _d _line _rest _ppid _cpid; " +
+                "for _d in /proc/[0-9]*; do " +
+                "[ -r \"\$_d/stat\" ] || continue; " +
+                "read -r _line < \"\$_d/stat\" 2>/dev/null || continue; " +
+                "_rest=\"\${_line##*) }\"; " +
+                "_rest=\"\${_rest#* }\"; " +
+                "_ppid=\"\${_rest%% *}\"; " +
+                "if [ \"\$_ppid\" = \"\$_p\" ]; then " +
+                "_cpid=\"\${_d#/proc/}\"; " +
+                "_accdeck_walk \"\$_cpid\"; " +
+                "_accdeck_targets=\"\$_accdeck_targets \$_cpid\"; " +
+                "fi; " +
+                "done; " +
+                "}; " +
+                "_accdeck_walk $rootPid; " +
+                appendRoot +
+                "if [ -n \"\$_accdeck_targets\" ]; then " +
+                "kill -TERM \$_accdeck_targets 2>/dev/null; " +
+                "sleep 0.1 2>/dev/null || true; " +
+                "kill -KILL \$_accdeck_targets 2>/dev/null; " +
+                "fi"
+        }
 
         @Volatile
         private var builderConfigured = false

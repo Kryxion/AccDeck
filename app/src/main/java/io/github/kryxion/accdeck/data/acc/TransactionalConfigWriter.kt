@@ -308,6 +308,10 @@ class TransactionalConfigWriter(
             if (expectedRules != actual.applyOnBoot) {
                 mismatches += "apply_on_boot 不一致"
             }
+            val expectedExit = patch.applyOnBootExit && expectedRules.isNotEmpty()
+            if (expectedExit != actual.applyOnBootExit) {
+                mismatches += "apply_on_boot --exit 期望=$expectedExit 实际=${actual.applyOnBootExit}"
+            }
         }
         patch.applyOnPlug?.let { expectedRules ->
             if (expectedRules != actual.applyOnPlug) {

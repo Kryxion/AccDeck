@@ -82,12 +82,12 @@ class ConfigValidatorAndTransactionTest {
             primaryDir = primaryDir,
             shell = shell,
             commandBuilder = builder,
-            maxBackupsPerLocation = 10,
             clock = clock,
         )
 
-        // 连续创建 12 份备份，两处落点各应仅保留最新 10 份
-        repeat(12) { idx ->
+        // 连续创建 8 份备份，两处落点各应按默认上限仅保留最新 5 份
+        assertEquals(5, ConfigBackupManager.DEFAULT_MAX_BACKUPS)
+        repeat(8) { idx ->
             nowMillis += 1_000L
             val res = manager.createBackup("pause_capacity=${70 + idx}", tag = "t$idx")
             assertTrue(res.mirrorSucceeded)
@@ -95,14 +95,22 @@ class ConfigValidatorAndTransactionTest {
         }
 
         val primaryCount = primaryDir.listFiles()?.count { it.name.endsWith(".txt") } ?: 0
-        assertEquals(10, primaryCount)
-        assertEquals(10, mirrorFiles.size)
+        assertEquals(5, primaryCount)
+        assertEquals(5, mirrorFiles.size)
 
         val listed = manager.listBackups()
-        assertEquals(10, listed.size)
+        assertEquals(5, listed.size)
         assertTrue(listed.all { it.location == BackupLocation.BOTH })
-        assertTrue(listed.first().fileName.contains("_t11.txt"))
-        assertTrue(listed.last().fileName.contains("_t2.txt"))
+        assertTrue(listed.first().fileName.contains("_t7.txt"))
+        assertTrue(listed.last().fileName.contains("_t3.txt"))
+
+        // 验证精准删除指定还原点（同时删除主备份与镜像中的目标文件）
+        val targetToDelete = listed[2]
+        assertTrue(manager.deleteBackup(targetToDelete))
+        val afterDelete = manager.listBackups()
+        assertEquals(4, afterDelete.size)
+        assertFalse(afterDelete.any { it.fileName == targetToDelete.fileName })
+        assertFalse(mirrorFiles.containsKey(targetToDelete.fileName))
     }
 
     @Test
@@ -198,6 +206,60 @@ class ConfigValidatorAndTransactionTest {
 
         assertTrue(result is ConfigWriteResult.RolledBack)
         // 验证 config.txt 已从主备份字节级还原为原始原文
+        assertEquals(originalRaw, configHolder.rawFile)
+    }
+
+    @Test
+    fun transactionalWriter_verifiesApplyOnBootExitFlagAndRollsBackOnMismatch() = runTest {
+        val primaryDir = File(tempFolder.root, "tx_boot_exit")
+        val mirrorFiles = linkedMapOf<String, String>()
+        val originalRaw = "apply_on_boot=()\n"
+        val configHolder = ConfigHolder(
+            rawFile = originalRaw,
+            printedConfig = AccFixtures.CONFIG_V2025_5_18_DEV,
+        )
+        var simulateMissingExit = false
+
+        val shell = FakeShellExecutor(
+            onExec = { cmd ->
+                when {
+                    cmd == "'/dev/.vr25/acc/acc' -sp" -> ShellResult(0, configHolder.printedConfig.lines())
+                    cmd.startsWith("'/dev/.vr25/acc/acc' -s ") -> {
+                        val writtenValue = if (simulateMissingExit) {
+                            "apply_on_boot=\"charging_enabled::1\""
+                        } else {
+                            "apply_on_boot=\"charging_enabled::1 --exit\""
+                        }
+                        configHolder.printedConfig = configHolder.printedConfig
+                            .replace(Regex("""apply_on_boot=.*"""), writtenValue)
+                        configHolder.rawFile = "$writtenValue\n"
+                        ShellResult(0, listOf("ok"))
+                    }
+                    else -> handleMockFilesystemCommand(cmd, mirrorFiles, configHolder)
+                }
+            },
+        )
+        val builder = AccCommandBuilder("/dev/.vr25/acc/acc")
+        val backupManager = ConfigBackupManager(primaryDir, shell, builder)
+        val writer = TransactionalConfigWriter(shell, builder, backupManager)
+
+        val bootPatch = AccConfigPatch(
+            applyOnBoot = listOf(io.github.kryxion.accdeck.domain.model.ApplyRule("charging_enabled", "1")),
+            applyOnBootExit = true,
+        )
+
+        // 1. 读回带 --exit 时校验通过
+        val okRes = writer.applyPatch(bootPatch)
+        assertTrue(okRes is ConfigWriteResult.Success)
+        assertTrue((okRes as ConfigWriteResult.Success).updatedConfig.applyOnBootExit)
+
+        // 2. 读回缺少 --exit 时必须判为不一致并自动回滚
+        configHolder.printedConfig = AccFixtures.CONFIG_V2025_5_18_DEV
+        configHolder.rawFile = originalRaw
+        simulateMissingExit = true
+        val rbRes = writer.applyPatch(bootPatch)
+        assertTrue(rbRes is ConfigWriteResult.RolledBack)
+        assertTrue((rbRes as ConfigWriteResult.RolledBack).failureReason.contains("--exit"))
         assertEquals(originalRaw, configHolder.rawFile)
     }
 

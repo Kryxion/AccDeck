@@ -140,4 +140,37 @@ class AccLocatorTest {
         assertEquals(202107310, vOld?.versionCode)
         assertFalse(vOld?.isSupported == true)
     }
+
+    @Test
+    fun locate_detectsSiblingAccaAndBuilderPrefersAccaWithAccFallback() = runTest {
+        val shellWithAcca = FakeShellExecutor(
+            rootGranted = true,
+            onExec = { cmd ->
+                when {
+                    cmd == "[ -f '/dev/.vr25/acc/acc' ] && printf '%s' '/dev/.vr25/acc/acc'" ->
+                        ShellResult(0, listOf("/dev/.vr25/acc/acc"))
+                    cmd == "[ -f '/dev/.vr25/acc/acca' ] && printf '%s' '/dev/.vr25/acc/acca'" ->
+                        ShellResult(0, listOf("/dev/.vr25/acc/acca"))
+                    cmd == "'/dev/.vr25/acc/acc' -v" ->
+                        ShellResult(0, listOf("v2023.10.16 (202310160)"))
+                    else -> ShellResult(1, emptyList())
+                }
+            },
+        )
+        val found = AccLocator(shellWithAcca).locate() as AccLocateResult.Found
+        assertEquals("/dev/.vr25/acc/acca", found.installation.accaBinaryPath)
+
+        val fastBuilder = AccCommandBuilder(found.installation.binaryPath, found.installation.accaBinaryPath)
+        assertEquals("'/dev/.vr25/acc/acca' -D", fastBuilder.daemonStatus())
+        assertEquals("'/dev/.vr25/acc/acca' -D start", fastBuilder.daemonStart())
+        assertEquals("'/dev/.vr25/acc/acca' -D stop", fastBuilder.daemonStop())
+        assertEquals("'/dev/.vr25/acc/acca' -D restart", fastBuilder.daemonRestart())
+        // 写配置绝不能走异步 acca，必须走同步 acc -s
+        assertTrue(fastBuilder.setRawValidatedPairs(listOf("pause_capacity" to "60")).startsWith("'/dev/.vr25/acc/acc' -s "))
+
+        // 无 acca 时回退 acc
+        val fallbackBuilder = AccCommandBuilder("/dev/.vr25/acc/acc", accaBinaryPath = null)
+        assertEquals("'/dev/.vr25/acc/acc' -D", fallbackBuilder.daemonStatus())
+        assertEquals("'/dev/.vr25/acc/acc' -D stop", fallbackBuilder.daemonStop())
+    }
 }

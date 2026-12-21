@@ -17,12 +17,14 @@ object BatteryInfoParser {
     private val ONLINE_LINE_REGEX = Regex("""^([A-Za-z0-9_.-]+/online)\s*[:=\s]\s*([01])\s*$""")
     private val POWERED_LINE_REGEX =
         Regex("""^(AC|USB|Wireless|Dock)\s+powered\s*:\s*(true|false)\s*$""", RegexOption.IGNORE_CASE)
+    private val BATTERY_SERVICE_STATUS_REGEX = Regex("""^status\s*:\s*(\d+)\s*$""", RegexOption.IGNORE_CASE)
     private val NUMERIC_UNIT_REGEX = Regex("""^([+-]?\d+(?:[.,]\d+)?)\s*([A-Za-z%℃°℉]*)$""")
 
     fun parse(rawOutput: String): BatteryTelemetry {
         val normalizedFields = linkedMapOf<String, String>()
         val explicitOnlineSupplies = linkedMapOf<String, Boolean>()
         val poweredSupplies = linkedMapOf<String, Boolean>()
+        var androidBatteryStatus: Int? = null
 
         var upperEqCount = 0
         var lowerEqCount = 0
@@ -50,6 +52,12 @@ object BatteryInfoParser {
                 val supplyName = poweredMatch.groupValues[1].lowercase()
                 val isPowered = poweredMatch.groupValues[2].equals("true", ignoreCase = true)
                 poweredSupplies[supplyName] = isPowered
+                continue
+            }
+
+            val svcStatusMatch = BATTERY_SERVICE_STATUS_REGEX.matchEntire(line)
+            if (svcStatusMatch != null) {
+                androidBatteryStatus = svcStatusMatch.groupValues[1].toIntOrNull()
                 continue
             }
 
@@ -119,6 +127,7 @@ object BatteryInfoParser {
         return BatteryTelemetry(
             capacityPercent = capacityPercent,
             status = status,
+            androidBatteryStatus = androidBatteryStatus,
             health = health,
             technology = technology,
             chargeType = chargeType,

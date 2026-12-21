@@ -156,6 +156,27 @@ class ConfigBackupManager(
         return if (res.isSuccess) res.stdoutText else null
     }
 
+    /**
+     * 精准删除指定历史备份（同时清理主备份与次级镜像中的对应文件）。
+     */
+    suspend fun deleteBackup(entry: ConfigBackupEntry): Boolean {
+        var deletedAny = false
+        entry.primaryFile?.takeIf { it.exists() }?.let { file ->
+            if (file.delete()) {
+                deletedAny = true
+            }
+        }
+        if (entry.mirrorPath != null) {
+            val res = runCatching {
+                shell.exec(commandBuilder.removeBackupFiles(mirrorDir, listOf(entry.fileName)))
+            }.getOrNull()
+            if (res?.isSuccess == true) {
+                deletedAny = true
+            }
+        }
+        return deletedAny
+    }
+
     private fun prunePrimaryBackups() {
         val backups = primaryDir.listFiles()
             ?.filter { it.isFile && it.name.endsWith(BACKUP_SUFFIX) }
@@ -204,7 +225,7 @@ class ConfigBackupManager(
     }
 
     companion object {
-        const val DEFAULT_MAX_BACKUPS = 10
+        const val DEFAULT_MAX_BACKUPS = 5
         const val BACKUP_SUFFIX = ".txt"
         private val FILE_TS_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.US)
             .withZone(ZoneOffset.UTC)

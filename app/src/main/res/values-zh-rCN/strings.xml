@@ -1,6 +1,247 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AccDeck</string>
-    <string name="shell_status_title">AccDeck</string>
-    <string name="shell_status_subtitle">当前处于开发阶段，暂无可用版本。</string>
+
+    <!-- 底部导航与顶栏 -->
+    <string name="nav_home">首页</string>
+    <string name="nav_config">配置</string>
+    <string name="nav_logs">日志</string>
+    <string name="nav_settings">设置</string>
+    <string name="header_config">策略配置</string>
+    <string name="header_logs">实时日志</string>
+    <string name="header_settings">设置</string>
+
+    <!-- 通用操作 -->
+    <string name="action_done">完成</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_close">关闭</string>
+    <string name="action_confirm">确定</string>
+    <string name="action_discard">撤销</string>
+    <string name="action_save">保存</string>
+    <string name="action_not_now">先不调</string>
+    <string name="action_delete">删除</string>
+
+    <!-- 首页状态胶囊 -->
+    <string name="state_idle">停充旁路 · Idle</string>
+    <string name="state_settling_fmt">稳定检测中 · %1$s/%2$ds</string>
+    <string name="state_charging">充电中</string>
+    <string name="state_charging_once_fmt">单次充至 %1$d%%</string>
+    <string name="state_discharging">放电中</string>
+    <string name="state_anomaly_bypass">旁路失效 · 异常</string>
+    <string name="state_anomaly_accd">accd 已停止</string>
+    <string name="state_accd_starting">正在启动 accd…</string>
+    <string name="state_accd_stopping">正在停止 accd…</string>
+
+    <!-- 首页内容与整理模式 -->
+    <string name="home_organize_title">正在整理首页</string>
+    <string name="home_organize_note">选择要展示的模块；拖拽排序与增删留至 v0.2</string>
+    <string name="home_organize_show_all">全部显示</string>
+    <string name="home_slot_telemetry">实时数据行（电流 / 电压 / 温度）</string>
+    <string name="home_slot_quick_once">单次充至快捷区</string>
+    <string name="home_slot_visible">显示中</string>
+    <string name="home_slot_hidden">已隐藏</string>
+    <string name="home_policy_pause_prefix">停充</string>
+    <string name="home_policy_resume_prefix">恢复</string>
+
+    <string name="label_current">电流</string>
+    <string name="label_voltage">电压</string>
+    <string name="label_temperature">温度</string>
+    <string name="home_note_near_zero">近零稳态</string>
+    <string name="home_note_settling">衰减收敛中</string>
+    <string name="home_note_charging">稳定输入</string>
+    <string name="home_note_discharging">日常消耗</string>
+    <string name="home_note_bypass_drain">持续掉电</string>
+    <string name="home_note_uncontrolled">未受控</string>
+    <string name="home_note_dual_cell">双电芯 2S</string>
+    <string name="home_note_single_cell">单电芯 1S</string>
+    <string name="home_note_temp_cool">凉爽正常</string>
+    <string name="home_note_temp_mild">温和正常</string>
+    <string name="home_note_temp_warm">微温正常</string>
+    <string name="home_note_temp_hot">偏热留意</string>
+
+    <string name="home_quick_once_title">单次充至</string>
+    <string name="home_quick_once_custom">自定义目标</string>
+    <string name="home_once_preset_80">出门轻补</string>
+    <string name="home_once_preset_90">长途出行</string>
+    <string name="home_once_preset_100">临时满充</string>
+    <string name="home_once_active_bar_fmt">本次将充至 %1$d%% 后自动恢复日常策略</string>
+    <string name="home_once_starting_short">开启中…</string>
+    <string name="home_once_starting_bar_fmt">正在开启单次充至 %1$d%%…</string>
+    <string name="home_once_cancelling_bar">正在取消，恢复日常策略…</string>
+    <string name="home_custom_once_title">单次充至目标电量</string>
+    <string name="home_custom_once_desc">仅对本次有效，充至目标或拔线后自动恢复日常策略。</string>
+    <string name="home_custom_once_ineligible_fmt">不高于当前电量或停充上限（%1$d%%），无需单次充至</string>
+    <string name="home_custom_once_apply">开始本次充电</string>
+
+    <!-- 首页状态胶囊判定依据弹窗 -->
+    <string name="home_evidence_title">电源状态判定依据</string>
+    <string name="home_evidence_acc_status">ACC 状态</string>
+    <string name="home_evidence_android_status">系统电池服务</string>
+    <string name="home_evidence_supplies">在线供电口</string>
+    <string name="home_evidence_current">当前电流</string>
+    <string name="home_evidence_steady">稳态电流均值</string>
+    <string name="home_evidence_threshold">判定阈值与窗口</string>
+    <string name="home_evidence_daemon">accd 守护进程</string>
+    <string name="home_evidence_daemon_running">运行中</string>
+    <string name="home_evidence_daemon_stopped">已手动停止</string>
+    <string name="home_evidence_once_active">单次充至目标</string>
+    <string name="home_evidence_once_active_val_fmt">%1$d%%（已跳过稳态检测）</string>
+    <string name="home_evidence_no_supply">未检测到外接供电</string>
+    <string name="home_evidence_android_charging">2 · 充电中 (Charging)</string>
+    <string name="home_evidence_android_discharging">3 · 未充电 (Discharging)</string>
+    <string name="home_evidence_android_not_charging">4 · 停充 (Not charging)</string>
+    <string name="home_evidence_android_full">5 · 已充满 (Full)</string>
+    <string name="home_evidence_android_na">未输出（新版精简格式）</string>
+    <string name="home_evidence_settling_progress_fmt">检测中（已过 %1$d/%2$ds）</string>
+    <string name="home_evidence_threshold_fmt">|I| ≤ %1$d mA · %2$ds 稳态窗口</string>
+    <string name="home_evidence_threshold_raw">已关闭电流复核（以 ACC 原始状态为准）</string>
+    <string name="home_evidence_stopped_summary">accd 已停止，当前充电行为由系统默认接管，暂不执行停充旁路。</string>
+    <string name="home_evidence_once_summary_fmt">当前正在执行单次充至 %1$d%%，达标或拔线后自动恢复日常停充策略。</string>
+
+    <!-- 配置页 7 大板块 -->
+    <string name="cfg_sec_capacity">电量阈值</string>
+    <string name="cfg_pc_label">停充上限</string>
+    <string name="cfg_rc_label">恢复充电</string>
+    <string name="cfg_sc_label">低电关机</string>
+    <string name="cfg_pbim_label">电池闲置优先</string>
+
+    <string name="cfg_sec_switch">充电开关</string>
+    <string name="cfg_switch_locked">已锁定</string>
+    <string name="cfg_switch_unlocked">未锁定</string>
+    <string name="cfg_switch_auto">自动模式</string>
+    <string name="cfg_switch_custom">自选模式</string>
+    <string name="cfg_switch_multi_summary">已多选 %1$d 个开关</string>
+    <string name="cfg_switch_view_all">查看全部</string>
+    <string name="cfg_switch_single_test">单开关测试</string>
+
+    <string name="cfg_sec_power">功率控制</string>
+    <string name="cfg_mcc_label">电流上限</string>
+    <string name="cfg_mcv_label">电压上限</string>
+    <string name="cfg_unlimited">不限</string>
+
+    <string name="cfg_sec_temp">温度控制</string>
+    <string name="cfg_ct_label">冷却温度</string>
+    <string name="cfg_mt_label">最高温度</string>
+    <string name="cfg_mt_high_warn">高于 55°C 长期高温会加速电池老化，建议谨慎使用</string>
+    <string name="cfg_mtp_label">暂停秒数</string>
+    <string name="cfg_rt_label">恢复温度</string>
+
+    <string name="cfg_sec_cooldown">周期冷却</string>
+    <string name="cfg_cc_label">冷却阈值</string>
+    <string name="cfg_cc_above_pc_hint">高于或等于停充上限，不会生效</string>
+    <string name="cfg_cch_label">充电秒数</string>
+    <string name="cfg_cp_label">暂停秒数</string>
+
+    <string name="cfg_sec_misc">杂项设置</string>
+    <string name="cfg_reset_pause">停充时重置电池统计</string>
+    <string name="cfg_reset_unplug">拔电时重置电池统计</string>
+    <string name="cfg_reset_plug">插电时重置电池统计</string>
+
+    <string name="cfg_sec_advanced">高级设置</string>
+    <string name="cfg_adv_subtitle">开机 / 插电脚本</string>
+    <string name="cfg_apply_boot_label">开机脚本</string>
+    <string name="cfg_apply_boot_hint">如：charging_enabled::1</string>
+    <string name="cfg_boot_exit_label">执行后退出守护（--exit）</string>
+    <string name="cfg_apply_plug_label">插电脚本</string>
+    <string name="cfg_apply_plug_hint">如：usb/current_max::2000000</string>
+    <string name="cfg_script_whitelist_note">仅支持 节点::值 白名单规则，写入前自动安全校验与转义。</string>
+
+    <!-- 全部充电开关悬浮窗 -->
+    <string name="cfg_modal_switches_title">全部充电开关</string>
+    <string name="cfg_modal_mode_single">单选模式</string>
+    <string name="cfg_modal_mode_auto">当前自动模式</string>
+    <string name="cfg_modal_mode_multi_fmt">多选 · %1$d 个</string>
+    <string name="cfg_modal_switches_hint">单击圆点单选 · 长按圆点多选 · 长按条目拖动排序</string>
+    <string name="cfg_modal_switches_empty">暂未扫描到可用候选开关</string>
+    <string name="cfg_modal_remark_hint">输入自定义备注（如：主力旁路）</string>
+
+    <!-- 单开关安全测试弹窗 -->
+    <string name="cfg_test_title">单开关安全测试</string>
+    <string name="cfg_test_guard_plugged_fmt">外接电源已插电（%1$s）</string>
+    <string name="cfg_test_guard_soc_fmt">当前电量 ≥ 50%%（实测 %1$d%%）</string>
+    <string name="cfg_test_guard_backup">仅测试单条选中开关，写前自动双备份</string>
+    <string name="cfg_test_guard_timeout">超时（90s）或取消自动经 acc -e 复原</string>
+    <string name="cfg_test_confirm_text">我已在场确认：测试期间不拔线，知晓异常开关可能存在锁充风险，仅测试当前单条开关。</string>
+    <string name="cfg_test_abort">取消并复原</string>
+    <string name="cfg_test_start">开始单开关测试</string>
+
+    <!-- 日志页 -->
+    <string name="logs_filter_all">全部</string>
+    <string name="logs_filter_info">信息</string>
+    <string name="logs_filter_warn">警告</string>
+    <string name="logs_filter_err">异常</string>
+    <string name="logs_op_pause">暂停</string>
+    <string name="logs_op_resume">继续</string>
+    <string name="logs_op_clear">清空</string>
+    <string name="logs_op_export">导出</string>
+    <string name="logs_empty">暂无符合条件的日志记录</string>
+    <string name="logs_footer_live">前台实时流式监听 · 退后台自动断开释放 Root Shell</string>
+    <string name="logs_footer_paused">日志流已暂停刷新</string>
+    <string name="logs_export_empty">当前没有可导出的日志</string>
+    <string name="logs_export_ready">已生成脱敏日志文本</string>
+    <string name="logs_export_chooser">导出脱敏日志</string>
+    <string name="logs_entry_copied">已复制该条日志</string>
+
+    <!-- 设置页与主题 -->
+    <string name="settings_theme_title">主题配色</string>
+    <string name="settings_theme_sync_note">与首页调色盘同步</string>
+    <string name="theme_peach_name">蜜桃奶油</string>
+    <string name="theme_peach_roles">背景 #FFF5E4 · 表面 #FFE3E1 · 柔充 #FFD1D1 · 强调 #FF9494</string>
+    <string name="theme_sakura_name">樱花奶冻</string>
+    <string name="theme_sakura_roles">背景 #F9F5F6 · 表面 #F8E8EE · 柔充 #FDCEDF · 强调 #F2BED1</string>
+    <string name="theme_caramel_name">焦糖奶茶</string>
+    <string name="theme_caramel_roles">背景 #FFFBE9 · 表面 #E3CAA5 · 强调 #CEAB93 · 深强调 #AD8B73</string>
+    <string name="theme_dynamic_name">动态取色</string>
+    <string name="theme_dynamic_roles">Android 12+ 自动从系统壁纸柔和派生浅色色板</string>
+    <string name="theme_dynamic_roles_fallback">当前系统低于 Android 12，使用柔和浅蓝默认派生色板</string>
+    <string name="theme_custom_name">自定义色板</string>
+    <string name="theme_custom_roles">自由定制背景 / 表面 / 强调 / 文字四色角色</string>
+    <string name="theme_custom_bg">背景</string>
+    <string name="theme_custom_surface">表面</string>
+    <string name="theme_custom_accent">强调</string>
+    <string name="theme_custom_text">文字</string>
+    <string name="theme_custom_pick_title_fmt">选择「%1$s」颜色</string>
+
+    <string name="settings_backup">备份</string>
+    <string name="settings_restore">还原</string>
+    <string name="settings_restore_sheet_desc">还原前会自动为当前配置留存一份安全快照</string>
+    <string name="settings_restore_empty">暂未找到历史备份文件</string>
+    <string name="settings_restore_confirm">确认还原</string>
+    <string name="settings_restoring">正在还原…</string>
+    <string name="backup_tag_manual">手动备份</string>
+    <string name="backup_tag_apply">保存前备份</string>
+    <string name="backup_tag_pre_switch_test">测试前备份</string>
+    <string name="backup_tag_pre_restore">还原前快照</string>
+    <string name="backup_tag_auto">自动备份</string>
+    <string name="backup_tag_other">历史备份</string>
+
+    <string name="settings_about_title">关于 AccDeck</string>
+    <string name="about_line1_part1">基于 </string>
+    <string name="about_line1_part2"> 的非官方分支，纯前端界面，由 </string>
+    <string name="about_line1_part3"> 驱动。</string>
+    <string name="about_line2">采用 GNU GPL-3.0 协议 · 原版权 Copyright 2019-2021 MatteCarra, Squabbi, VR25。</string>
+    <string name="about_link_accdeck">本项目仓库（Kryxion/AccDeck）</string>
+    <string name="about_link_acca">原项目仓库（MatteCarra/AccA）</string>
+    <string name="about_link_acc">充电后端引擎（VR-25/acc）</string>
+    <string name="about_link_license">开源许可证</string>
+
+    <!-- 三种引导异常态 -->
+    <string name="gate_checking_title">正在检测 Root 与 ACC 环境…</string>
+    <string name="gate_no_root_title">还差一步：授予 Root 权限</string>
+    <string name="gate_no_root_copy">AccDeck 通过官方 acc 命令行了解电量与控制停充，不会修改系统分区，也不会绕过 ACC 直写内核节点。</string>
+    <string name="gate_no_root_btn_request">点击授权</string>
+    <string name="gate_no_root_btn_retry">已授权，重新检测</string>
+
+    <string name="gate_no_acc_title">还没检测到 ACC 充电模块</string>
+    <string name="gate_no_acc_copy">Root 已经就绪啦！AccDeck 保持纯前端轻量化，不内置也不代刷模块；装好 VR-25 官方 ACC 并重启手机后即可开始使用。</string>
+    <string name="gate_btn_open_acc_repo">跳转到 acc 仓库</string>
+    <string name="gate_no_acc_btn_retry">装好了，重新检测</string>
+
+    <string name="gate_low_acc_title">ACC 版本稍旧，升级一下更好用</string>
+    <string name="gate_low_acc_copy">检测到当前模块缺少同步配置写入与新版状态字段。升级后原有充电配置会自动保留，不会丢失。</string>
+    <string name="gate_low_acc_detected">当前检测到</string>
+    <string name="gate_low_acc_required">最低要求（推荐新版）</string>
+    <string name="gate_low_acc_btn_retry">已升级，重新检测</string>
+
+    <string name="link_copied_fallback_fmt">未检测到可用浏览器，已复制链接：%1$s</string>
 </resources>

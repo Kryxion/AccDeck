@@ -51,12 +51,43 @@ class AccLocator(
             )
         }
 
+        val accaBinaryPath = findAccaBinaryPath(binaryPath)
+
         return AccLocateResult.Found(
             AccInstallation(
                 binaryPath = binaryPath,
                 version = parsedVersion,
+                accaBinaryPath = accaBinaryPath,
             ),
         )
+    }
+
+    private suspend fun findAccaBinaryPath(accBinaryPath: String): String? {
+        val parentDir = accBinaryPath.substringBeforeLast('/', "")
+        val baseName = accBinaryPath.substringAfterLast('/')
+        val candidates = linkedSetOf<String>()
+        if (parentDir.isNotEmpty()) {
+            when {
+                baseName == "acc" -> candidates += "$parentDir/acca"
+                baseName == "acc.sh" -> candidates += "$parentDir/acca.sh"
+                else -> {
+                    candidates += "$parentDir/acca"
+                    candidates += "$parentDir/acca.sh"
+                }
+            }
+        }
+        candidates += "/dev/.vr25/acc/acca"
+        candidates += "/data/adb/vr25/acc/acca.sh"
+
+        for (candidate in candidates) {
+            val safePath = runCatching { AccInputValidator.validateAbsolutePath(candidate) }.getOrNull() ?: continue
+            val quoted = ShellEscaper.singleQuote(safePath)
+            val probe = shell.exec("[ -f $quoted ] && printf '%s' $quoted")
+            if (probe.isSuccess && probe.stdoutText.trim() == safePath) {
+                return safePath
+            }
+        }
+        return null
     }
 
     private suspend fun findExecutablePath(checked: MutableList<String>): String? {

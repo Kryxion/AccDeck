@@ -1,6 +1,247 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AccDeck</string>
-    <string name="shell_status_title">AccDeck</string>
-    <string name="shell_status_subtitle">In active development. No usable release yet.</string>
+
+    <!-- Bottom nav & headers -->
+    <string name="nav_home">Home</string>
+    <string name="nav_config">Config</string>
+    <string name="nav_logs">Logs</string>
+    <string name="nav_settings">Settings</string>
+    <string name="header_config">Charging Policy</string>
+    <string name="header_logs">Live Logs</string>
+    <string name="header_settings">Settings</string>
+
+    <!-- Common actions -->
+    <string name="action_done">Done</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_close">Close</string>
+    <string name="action_confirm">OK</string>
+    <string name="action_discard">Discard</string>
+    <string name="action_save">Save</string>
+    <string name="action_not_now">Not now</string>
+    <string name="action_delete">Delete</string>
+
+    <!-- Home state badges -->
+    <string name="state_idle">Idle Bypass</string>
+    <string name="state_settling_fmt">Settling · %1$s/%2$ds</string>
+    <string name="state_charging">Charging</string>
+    <string name="state_charging_once_fmt">Charge once to %1$d%%</string>
+    <string name="state_discharging">Discharging</string>
+    <string name="state_anomaly_bypass">Bypass Failed</string>
+    <string name="state_anomaly_accd">accd Stopped</string>
+    <string name="state_accd_starting">Starting accd…</string>
+    <string name="state_accd_stopping">Stopping accd…</string>
+
+    <!-- Home content & organize mode -->
+    <string name="home_organize_title">Organizing Home</string>
+    <string name="home_organize_note">Toggle visible blocks; drag reorder arrives in v0.2</string>
+    <string name="home_organize_show_all">Show all</string>
+    <string name="home_slot_telemetry">Live Telemetry (Current / Voltage / Temp)</string>
+    <string name="home_slot_quick_once">Charge Once Shortcuts</string>
+    <string name="home_slot_visible">Visible</string>
+    <string name="home_slot_hidden">Hidden</string>
+    <string name="home_policy_pause_prefix">Pause</string>
+    <string name="home_policy_resume_prefix">Resume</string>
+
+    <string name="label_current">Current</string>
+    <string name="label_voltage">Voltage</string>
+    <string name="label_temperature">Temp</string>
+    <string name="home_note_near_zero">Near zero</string>
+    <string name="home_note_settling">Converging</string>
+    <string name="home_note_charging">Steady in</string>
+    <string name="home_note_discharging">Daily drain</string>
+    <string name="home_note_bypass_drain">Draining</string>
+    <string name="home_note_uncontrolled">Uncontrolled</string>
+    <string name="home_note_dual_cell">Dual-cell 2S</string>
+    <string name="home_note_single_cell">Single-cell 1S</string>
+    <string name="home_note_temp_cool">Cool</string>
+    <string name="home_note_temp_mild">Mild</string>
+    <string name="home_note_temp_warm">Warm</string>
+    <string name="home_note_temp_hot">Hot</string>
+
+    <string name="home_quick_once_title">Charge Once To</string>
+    <string name="home_quick_once_custom">Custom target</string>
+    <string name="home_once_preset_80">Quick top-up</string>
+    <string name="home_once_preset_90">Long trip</string>
+    <string name="home_once_preset_100">Full once</string>
+    <string name="home_once_active_bar_fmt">Charging once to %1$d%% before returning to daily policy</string>
+    <string name="home_once_starting_short">Starting…</string>
+    <string name="home_once_starting_bar_fmt">Starting one-time charge to %1$d%%…</string>
+    <string name="home_once_cancelling_bar">Cancelling, restoring daily policy…</string>
+    <string name="home_custom_once_title">Custom One-Time Target</string>
+    <string name="home_custom_once_desc">Applies once; daily limits resume after reaching target or unplugging.</string>
+    <string name="home_custom_once_ineligible_fmt">Target must exceed current battery and pause limit (%1$d%%)</string>
+    <string name="home_custom_once_apply">Start charging</string>
+
+    <!-- Home status evidence sheet -->
+    <string name="home_evidence_title">Power State Evidence</string>
+    <string name="home_evidence_acc_status">ACC Status</string>
+    <string name="home_evidence_android_status">Battery Service</string>
+    <string name="home_evidence_supplies">Online Supplies</string>
+    <string name="home_evidence_current">Live Current</string>
+    <string name="home_evidence_steady">Steady Average</string>
+    <string name="home_evidence_threshold">Threshold &amp; Window</string>
+    <string name="home_evidence_daemon">accd Daemon</string>
+    <string name="home_evidence_daemon_running">Running</string>
+    <string name="home_evidence_daemon_stopped">Stopped</string>
+    <string name="home_evidence_once_active">Charge-Once Target</string>
+    <string name="home_evidence_once_active_val_fmt">%1$d%% (settling skipped)</string>
+    <string name="home_evidence_no_supply">No external supply online</string>
+    <string name="home_evidence_android_charging">2 · Charging</string>
+    <string name="home_evidence_android_discharging">3 · Discharging</string>
+    <string name="home_evidence_android_not_charging">4 · Not charging</string>
+    <string name="home_evidence_android_full">5 · Full</string>
+    <string name="home_evidence_android_na">Not reported</string>
+    <string name="home_evidence_settling_progress_fmt">Settling (%1$d/%2$ds)</string>
+    <string name="home_evidence_threshold_fmt">|I| ≤ %1$d mA · %2$ds window</string>
+    <string name="home_evidence_threshold_raw">Current check disabled (ACC status only)</string>
+    <string name="home_evidence_stopped_summary">accd is stopped; charging follows system defaults without bypass protection.</string>
+    <string name="home_evidence_once_summary_fmt">One-time charge to %1$d%% is active; daily limits resume upon completion or unplugging.</string>
+
+    <!-- Config 7 groups -->
+    <string name="cfg_sec_capacity">Capacity Limits</string>
+    <string name="cfg_pc_label">Pause at</string>
+    <string name="cfg_rc_label">Resume at</string>
+    <string name="cfg_sc_label">Shutdown at</string>
+    <string name="cfg_pbim_label">Prioritize Battery Idle</string>
+
+    <string name="cfg_sec_switch">Charging Switch</string>
+    <string name="cfg_switch_locked">Locked</string>
+    <string name="cfg_switch_unlocked">Unlocked</string>
+    <string name="cfg_switch_auto">Automatic</string>
+    <string name="cfg_switch_custom">Custom switch</string>
+    <string name="cfg_switch_multi_summary">%1$d switches selected</string>
+    <string name="cfg_switch_view_all">View all</string>
+    <string name="cfg_switch_single_test">Safe test</string>
+
+    <string name="cfg_sec_power">Power Limits</string>
+    <string name="cfg_mcc_label">Max current</string>
+    <string name="cfg_mcv_label">Max voltage</string>
+    <string name="cfg_unlimited">Unlimited</string>
+
+    <string name="cfg_sec_temp">Temperature Control</string>
+    <string name="cfg_ct_label">Cooldown temp</string>
+    <string name="cfg_mt_label">Max temp</string>
+    <string name="cfg_mt_high_warn">Sustained temperatures above 55°C may accelerate battery wear</string>
+    <string name="cfg_mtp_label">Pause seconds</string>
+    <string name="cfg_rt_label">Resume temp</string>
+
+    <string name="cfg_sec_cooldown">Cooldown Cycle</string>
+    <string name="cfg_cc_label">Start at</string>
+    <string name="cfg_cc_above_pc_hint">At or above pause limit — will not trigger</string>
+    <string name="cfg_cch_label">Charge seconds</string>
+    <string name="cfg_cp_label">Pause seconds</string>
+
+    <string name="cfg_sec_misc">Miscellaneous</string>
+    <string name="cfg_reset_pause">Reset battery stats on pause</string>
+    <string name="cfg_reset_unplug">Reset battery stats on unplug</string>
+    <string name="cfg_reset_plug">Reset battery stats on plug</string>
+
+    <string name="cfg_sec_advanced">Advanced</string>
+    <string name="cfg_adv_subtitle">Boot / Plug rules</string>
+    <string name="cfg_apply_boot_label">Apply on boot</string>
+    <string name="cfg_apply_boot_hint">e.g. charging_enabled::1</string>
+    <string name="cfg_boot_exit_label">Exit daemon after boot rules (--exit)</string>
+    <string name="cfg_apply_plug_label">Apply on plug</string>
+    <string name="cfg_apply_plug_hint">e.g. usb/current_max::2000000</string>
+    <string name="cfg_script_whitelist_note">Only allowlisted node::value rules are accepted and safely escaped before writing.</string>
+
+    <!-- All switches modal -->
+    <string name="cfg_modal_switches_title">All Charging Switches</string>
+    <string name="cfg_modal_mode_single">Single</string>
+    <string name="cfg_modal_mode_auto">Auto mode</string>
+    <string name="cfg_modal_mode_multi_fmt">Multi · %1$d</string>
+    <string name="cfg_modal_switches_hint">Tap dot for single · Long-press dot for multi · Long-press item to drag</string>
+    <string name="cfg_modal_switches_empty">No candidate switches detected</string>
+    <string name="cfg_modal_remark_hint">Custom note (e.g. Primary bypass)</string>
+
+    <!-- Single switch safe test -->
+    <string name="cfg_test_title">Single-Switch Safe Test</string>
+    <string name="cfg_test_guard_plugged_fmt">External power connected (%1$s)</string>
+    <string name="cfg_test_guard_soc_fmt">Battery ≥ 50%% (currently %1$d%%)</string>
+    <string name="cfg_test_guard_backup">Tests selected switch only with dual pre-backup</string>
+    <string name="cfg_test_guard_timeout">Auto-recovers via acc -e on 90s timeout or cancel</string>
+    <string name="cfg_test_confirm_text">I am present: I will keep power connected during the test and understand faulty switches may affect charging.</string>
+    <string name="cfg_test_abort">Cancel &amp; recover</string>
+    <string name="cfg_test_start">Start safe test</string>
+
+    <!-- Logs -->
+    <string name="logs_filter_all">All</string>
+    <string name="logs_filter_info">Info</string>
+    <string name="logs_filter_warn">Warn</string>
+    <string name="logs_filter_err">Error</string>
+    <string name="logs_op_pause">Pause</string>
+    <string name="logs_op_resume">Resume</string>
+    <string name="logs_op_clear">Clear</string>
+    <string name="logs_op_export">Export</string>
+    <string name="logs_empty">No matching log entries</string>
+    <string name="logs_footer_live">Live streaming in foreground · releases Root Shell in background</string>
+    <string name="logs_footer_paused">Log stream paused</string>
+    <string name="logs_export_empty">No logs to export</string>
+    <string name="logs_export_ready">Sanitized log export ready</string>
+    <string name="logs_export_chooser">Export sanitized logs</string>
+    <string name="logs_entry_copied">Log entry copied</string>
+
+    <!-- Settings & themes -->
+    <string name="settings_theme_title">Color Theme</string>
+    <string name="settings_theme_sync_note">Synced with Home palette</string>
+    <string name="theme_peach_name">Peach Cream</string>
+    <string name="theme_peach_roles">BG #FFF5E4 · Surface #FFE3E1 · Soft #FFD1D1 · Accent #FF9494</string>
+    <string name="theme_sakura_name">Sakura Pudding</string>
+    <string name="theme_sakura_roles">BG #F9F5F6 · Surface #F8E8EE · Soft #FDCEDF · Accent #F2BED1</string>
+    <string name="theme_caramel_name">Caramel Milk Tea</string>
+    <string name="theme_caramel_roles">BG #FFFBE9 · Surface #E3CAA5 · Accent #CEAB93 · Stroke #AD8B73</string>
+    <string name="theme_dynamic_name">Dynamic Color</string>
+    <string name="theme_dynamic_roles">Android 12+ soft light palette derived from system wallpaper</string>
+    <string name="theme_dynamic_roles_fallback">Below Android 12: falls back to soft sky-blue palette</string>
+    <string name="theme_custom_name">Custom Palette</string>
+    <string name="theme_custom_roles">Customize Background / Surface / Accent / Text colors</string>
+    <string name="theme_custom_bg">Canvas</string>
+    <string name="theme_custom_surface">Surface</string>
+    <string name="theme_custom_accent">Accent</string>
+    <string name="theme_custom_text">Text</string>
+    <string name="theme_custom_pick_title_fmt">Pick %1$s Color</string>
+
+    <string name="settings_backup">Backup</string>
+    <string name="settings_restore">Restore</string>
+    <string name="settings_restore_sheet_desc">A safety snapshot is created before restoring</string>
+    <string name="settings_restore_empty">No config backups found</string>
+    <string name="settings_restore_confirm">Restore</string>
+    <string name="settings_restoring">Restoring…</string>
+    <string name="backup_tag_manual">Manual</string>
+    <string name="backup_tag_apply">Pre-save</string>
+    <string name="backup_tag_pre_switch_test">Pre-test</string>
+    <string name="backup_tag_pre_restore">Pre-restore</string>
+    <string name="backup_tag_auto">Auto</string>
+    <string name="backup_tag_other">Backup</string>
+
+    <string name="settings_about_title">About AccDeck</string>
+    <string name="about_line1_part1">Unofficial fork of </string>
+    <string name="about_line1_part2">, frontend-only UI powered by </string>
+    <string name="about_line1_part3">.</string>
+    <string name="about_line2">Licensed under GNU GPL-3.0 · Original Copyright 2019-2021 MatteCarra, Squabbi, VR25.</string>
+    <string name="about_link_accdeck">AccDeck Repository (Kryxion/AccDeck)</string>
+    <string name="about_link_acca">Upstream Repository (MatteCarra/AccA)</string>
+    <string name="about_link_acc">Charging Backend (VR-25/acc)</string>
+    <string name="about_link_license">Open Source License</string>
+
+    <!-- Onboarding gates -->
+    <string name="gate_checking_title">Checking Root &amp; ACC environment…</string>
+    <string name="gate_no_root_title">One Step Left: Grant Root Access</string>
+    <string name="gate_no_root_copy">AccDeck communicates strictly through the official acc CLI. It never modifies system partitions or writes sysfs nodes directly.</string>
+    <string name="gate_no_root_btn_request">Request Root Access</string>
+    <string name="gate_no_root_btn_retry">Granted, Recheck</string>
+
+    <string name="gate_no_acc_title">ACC Module Not Detected</string>
+    <string name="gate_no_acc_copy">Root is ready! AccDeck stays frontend-only without bundling ACC. Install official VR-25 ACC and reboot to get started.</string>
+    <string name="gate_btn_open_acc_repo">Open ACC Repository</string>
+    <string name="gate_no_acc_btn_retry">Installed, Recheck</string>
+
+    <string name="gate_low_acc_title">ACC Version Too Old</string>
+    <string name="gate_low_acc_copy">This ACC build lacks synchronous config writes and modern telemetry fields. Upgrading preserves your existing config.</string>
+    <string name="gate_low_acc_detected">Detected</string>
+    <string name="gate_low_acc_required">Minimum (newer recommended)</string>
+    <string name="gate_low_acc_btn_retry">Upgraded, Recheck</string>
+
+    <string name="link_copied_fallback_fmt">No browser found; copied URL: %1$s</string>
 </resources>

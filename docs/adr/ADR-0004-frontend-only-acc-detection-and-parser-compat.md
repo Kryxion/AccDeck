@@ -36,3 +36,8 @@
 
 - **正面**：包体积更小、无需维护跨 Root 安装脚本、一套干净的解析层同时通吃 2021–2025+ ACC，并支持完备的离线单元测试。
 - **代价/约束**：用户需自行在 Magisk/KSU/APatch 中安装 ACC 模块（对 Root 目标用户已是常规操作）；不支持 2021.08 之前的远古 ACC 版本。
+
+## 修订记录（2026-12-21 · 阶段 3B 真机实证演进）
+
+1. **轻量入口 `acca` 优先与降级**：`AccLocator` 在命中 `acc` 后同步探测同目录轻量入口 `acca`；`daemonStatus` / `daemonStart` / `daemonStop` / `daemonRestart` 优先调用 `acca`（缺失时优雅回退 `acc`），同步配置写入保持走 `acc -s` 并升级为**差量 Patch**（仅下发变更字段，同值保存回退单字段保底走完事务与读回校验链）。
+2. **独立超时 Shell 与 POSIX 子进程树精准回收**：`accd` 启停与单次充至（`acc -f` / `acca -D restart`）均走带超时的独立 Shell（非阻塞 `job.submit` + 超时按 `/proc/[0-9]*/stat` PPID 链精准回收本次命令子进程树），避免 `acc.lock` PID 失配导致 `release-lock.sh` 阻塞 `flock 0` 拖死全局共享 Shell；`stop` 额外兼容 ACC 官方退出码 `9`（`print_not_running`）。实时日志流（`acc -T` / `tail -F`）在切离、暂停或退后台时同样按流 PID 递归清理子进程树，零孤儿进程泄漏。

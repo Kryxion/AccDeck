@@ -90,6 +90,7 @@ class IdleBypassEvaluator(
     private var config: IdleEvaluatorConfig = initialConfig
     private var settlingStartMs: Long? = null
     private var lastSampleTimestampMs: Long? = null
+    private var consecutiveLowCurrentChargingPolls: Int = 0
     private val samples = ArrayDeque<CurrentSample>()
 
     fun updateConfig(newConfig: IdleEvaluatorConfig) {
@@ -102,6 +103,7 @@ class IdleBypassEvaluator(
     fun reset() {
         settlingStartMs = null
         lastSampleTimestampMs = null
+        consecutiveLowCurrentChargingPolls = 0
         samples.clear()
     }
 
@@ -134,8 +136,18 @@ class IdleBypassEvaluator(
             )
         }
 
-        // 2. 主动充电中：重置稳态窗口
-        if (normalizedStatus == "charging") {
+        // 2. 主动充电判定：
+        // - 兼容 ACC batt_status_workaround=true + idle_threshold(默认40mA) 的瞬态/多帧误报：
+        //   部分机型（如 bq28z610）电量计 5~6s 才刷新一帧，真旁路(sw=0) 期间一次 -58mA/-100mA 会连续占 3~6 轮 2s 轮询，
+        //   导致 ACC 连续输出 STATUS=Charging，但 Android BatteryService(raw kernel status) 全程报 status=3(Discharging)/4(Not charging)。
+        //   当启用电流复核且 BatteryService 明确为非充电态(3/4)时，绝不因 ACC 的 STATUS=Charging 重置 30s 窗口，
+        //   而是交由 30s 稳态电流均值诚实判定真旁路(Idle)或持续掉电(PAUSED_DISCHARGING)。
+        // - 反之，当 BatteryService 明确报 status=2(Charging) 时（如弱 USB 亮屏充电被 ACC 标为 Discharging），直接判为 CHARGING。
+        val androidSaysNotCharging = telemetry.androidBatteryStatus == ANDROID_STATUS_DISCHARGING ||
+            telemetry.androidBatteryStatus == ANDROID_STATUS_NOT_CHARGING
+        val androidSaysCharging = telemetry.androidBatteryStatus == ANDROID_STATUS_CHARGING
+
+        if (config.verifyCurrentWindow && androidSaysCharging && normalizedStatus != "full") {
             reset()
             val curText = telemetry.currentMa?.let { formatMa(abs(it)) }
             return IdleEvaluation(
@@ -148,7 +160,7 @@ class IdleBypassEvaluator(
                 steadyAbsCurrentMa = telemetry.currentMa?.let { abs(it) },
                 thresholdMa = config.idleCurrentThresholdMa,
                 windowDurationSeconds = config.windowDurationSeconds,
-                currentVerificationEnabled = config.verifyCurrentWindow,
+                currentVerificationEnabled = true,
                 evidenceSummary = buildEvidence(
                     accStatus = accStatus,
                     online = true,
@@ -156,6 +168,70 @@ class IdleBypassEvaluator(
                     detail = curText?.let { "充电电流 $it" } ?: "主动充电中",
                 ),
             )
+        }
+
+        if (normalizedStatus == "charging") {
+            val latestAbsMa = telemetry.currentMa?.takeIf { it.isFinite() }?.let { abs(it) }
+            val activeChargingThresholdMa = max(config.idleCurrentThresholdMa * 2.0, MIN_ACTIVE_CHARGING_MA)
+            val suppressByAndroidNotCharging = config.verifyCurrentWindow && androidSaysNotCharging
+            val isLowCurrentGlitch = config.verifyCurrentWindow &&
+                !suppressByAndroidNotCharging &&
+                latestAbsMa != null &&
+                latestAbsMa <= activeChargingThresholdMa &&
+                settlingStartMs != null
+
+            if (suppressByAndroidNotCharging) {
+                // BatteryService 明确非充电态(3/4)：不重置 30s 窗口，落入下方稳态窗口由真实电流均值裁决
+                consecutiveLowCurrentChargingPolls = 0
+            } else if (isLowCurrentGlitch) {
+                consecutiveLowCurrentChargingPolls += 1
+                if (consecutiveLowCurrentChargingPolls >= LOW_CURRENT_CHARGING_CONFIRM_POLLS) {
+                    reset()
+                    val curText = formatMa(latestAbsMa)
+                    return IdleEvaluation(
+                        state = PowerSemanticState.CHARGING,
+                        accStatus = accStatus,
+                        isExternalPowerOnline = true,
+                        activeOnlineSupplies = supplies,
+                        elapsedSettlingSeconds = 0,
+                        remainingSettlingSeconds = 0,
+                        steadyAbsCurrentMa = latestAbsMa,
+                        thresholdMa = config.idleCurrentThresholdMa,
+                        windowDurationSeconds = config.windowDurationSeconds,
+                        currentVerificationEnabled = true,
+                        evidenceSummary = buildEvidence(
+                            accStatus = accStatus,
+                            online = true,
+                            supplies = supplies,
+                            detail = "持续微流充电 $curText",
+                        ),
+                    )
+                }
+                // 未达连续确认次数：视为 ACC idle_discharging 瞬态毛刺，落入下方插电停充稳态窗口继续评估
+            } else {
+                reset()
+                val curText = telemetry.currentMa?.let { formatMa(abs(it)) }
+                return IdleEvaluation(
+                    state = PowerSemanticState.CHARGING,
+                    accStatus = accStatus,
+                    isExternalPowerOnline = true,
+                    activeOnlineSupplies = supplies,
+                    elapsedSettlingSeconds = 0,
+                    remainingSettlingSeconds = 0,
+                    steadyAbsCurrentMa = telemetry.currentMa?.let { abs(it) },
+                    thresholdMa = config.idleCurrentThresholdMa,
+                    windowDurationSeconds = config.windowDurationSeconds,
+                    currentVerificationEnabled = config.verifyCurrentWindow,
+                    evidenceSummary = buildEvidence(
+                        accStatus = accStatus,
+                        online = true,
+                        supplies = supplies,
+                        detail = curText?.let { "充电电流 $it" } ?: "主动充电中",
+                    ),
+                )
+            }
+        } else {
+            consecutiveLowCurrentChargingPolls = 0
         }
 
         // 3. 已充满（status == Full）
@@ -344,5 +420,10 @@ class IdleBypassEvaluator(
 
     companion object {
         private const val MIN_STEADY_TAIL_MS = 6_000L
+        private const val MIN_ACTIVE_CHARGING_MA = 150.0
+        private const val LOW_CURRENT_CHARGING_CONFIRM_POLLS = 6
+        private const val ANDROID_STATUS_CHARGING = 2
+        private const val ANDROID_STATUS_DISCHARGING = 3
+        private const val ANDROID_STATUS_NOT_CHARGING = 4
     }
 }

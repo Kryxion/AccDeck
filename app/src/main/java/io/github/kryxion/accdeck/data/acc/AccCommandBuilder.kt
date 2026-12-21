@@ -11,16 +11,37 @@ import java.util.Locale
  * - 所有参数先过 AccInputValidator 白名单校验，再经 ShellEscaper.singleQuote() POSIX 转义；
  * - Profile 名称和备注绝不作为参数进入本构造器。
  */
-class AccCommandBuilder(binaryPath: String) {
+class AccCommandBuilder(
+    binaryPath: String,
+    accaBinaryPath: String? = null,
+) {
 
     private val validatedBinary: String = AccInputValidator.validateAbsolutePath(binaryPath)
     private val escapedBinary: String = ShellEscaper.singleQuote(validatedBinary)
+
+    private val validatedAccaBinary: String? = accaBinaryPath?.takeIf { it.isNotBlank() }
+        ?.let { AccInputValidator.validateAbsolutePath(it) }
+    private val escapedAccaBinary: String? = validatedAccaBinary?.let { ShellEscaper.singleQuote(it) }
 
     /**
      * 返回执行 ACC 入口的前缀：对 `.sh` 入口显式通过 `/system/bin/sh` 调用以兼容无 +x 权限场景。
      */
     private fun accInvocationPrefix(): String =
         if (validatedBinary.endsWith(".sh")) "/system/bin/sh $escapedBinary" else escapedBinary
+
+    /**
+     * 轻量守护状态查询与启停优先使用同目录 `acca`（约快 4 倍），不存在时优雅回退 `acc`。
+     * 注意：配置写入 `setConfigPatch` 绝不走 `acca`（因 `acca -s` 异步写入）。
+     */
+    private fun daemonInvocationPrefix(): String {
+        val acca = validatedAccaBinary
+        val escapedAcca = escapedAccaBinary
+        return if (acca != null && escapedAcca != null) {
+            if (acca.endsWith(".sh")) "/system/bin/sh $escapedAcca" else escapedAcca
+        } else {
+            accInvocationPrefix()
+        }
+    }
 
     fun version(): String = "${accInvocationPrefix()} -v"
 
@@ -38,13 +59,13 @@ class AccCommandBuilder(binaryPath: String) {
         return "[ -f $quoted ] && cat $quoted"
     }
 
-    fun daemonStatus(): String = "${accInvocationPrefix()} -D"
+    fun daemonStatus(): String = "${daemonInvocationPrefix()} -D"
 
-    fun daemonStart(): String = "${accInvocationPrefix()} -D start"
+    fun daemonStart(): String = "${daemonInvocationPrefix()} -D start"
 
-    fun daemonStop(): String = "${accInvocationPrefix()} -D stop"
+    fun daemonStop(): String = "${daemonInvocationPrefix()} -D stop"
 
-    fun daemonRestart(): String = "${accInvocationPrefix()} -D restart"
+    fun daemonRestart(): String = "${daemonInvocationPrefix()} -D restart"
 
     fun enableCharging(): String = "${accInvocationPrefix()} -e"
 

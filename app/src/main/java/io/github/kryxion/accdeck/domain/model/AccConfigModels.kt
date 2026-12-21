@@ -28,6 +28,7 @@ data class AccVersion(
 data class AccInstallation(
     val binaryPath: String,
     val version: AccVersion,
+    val accaBinaryPath: String? = null,
     val configPath: String = DEFAULT_CONFIG_PATH,
     val dataDir: String = DEFAULT_DATA_DIR,
     val workingSwitchesLogPath: String = DEFAULT_WORKING_SWITCHES_LOG_PATH,

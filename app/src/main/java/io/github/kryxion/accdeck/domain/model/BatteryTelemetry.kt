@@ -7,6 +7,7 @@ package io.github.kryxion.accdeck.domain.model
 data class BatteryTelemetry(
     val capacityPercent: Int? = null,
     val status: String? = null,
+    val androidBatteryStatus: Int? = null,
     val health: String? = null,
     val technology: String? = null,
     val chargeType: String? = null,

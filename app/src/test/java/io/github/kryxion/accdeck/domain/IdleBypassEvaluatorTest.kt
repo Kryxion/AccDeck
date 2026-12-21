@@ -125,4 +125,87 @@ class IdleBypassEvaluatorTest {
         assertEquals(PowerSemanticState.SETTLING, afterResume.state)
         assertEquals(30, afterResume.remainingSettlingSeconds)
     }
+
+    @Test
+    fun transientLowCurrentChargingGlitch_doesNotResetSettlingOrTrueBypass() {
+        val evaluator = IdleBypassEvaluator(IdleEvaluatorConfig(windowDurationSeconds = 30, idleCurrentThresholdMa = 50.0))
+
+        // 模拟小米 10 Ultra (cas) 真旁路 bbc/charging_enabled=0 实机现象：
+        // bq28z610 电量计每 5~6s 刷新一帧，单次 -58mA/-100mA 会连续占 3~5 轮 2s 轮询，
+        // 期间 ACC 持续报 STATUS=Charging，但 BatteryService 全程报 status=3(Discharging)
+        for (sec in 0..28 step 2) {
+            val isBucketGlitch = sec in 6..14 // 连续 5 轮 STATUS=Charging
+            val sample = BatteryTelemetry(
+                capacityPercent = 67,
+                status = if (isBucketGlitch) "Charging" else "Idle",
+                androidBatteryStatus = 3,
+                currentMa = when {
+                    sec in 6..10 -> -58.0
+                    sec in 12..14 -> -100.0
+                    else -> -28.0
+                },
+                onlineSupplies = mapOf("ac" to true),
+            )
+            val eval = evaluator.evaluate(sample, sec * 1_000L)
+            assertEquals("At ${sec}s status=3 glitch should not reset SETTLING", PowerSemanticState.SETTLING, eval.state)
+        }
+
+        // 第 30s 后半段稳态均值 <= 50mA，正常收敛为真旁路
+        val converged = evaluator.evaluate(
+            BatteryTelemetry(
+                capacityPercent = 67,
+                status = "Idle",
+                androidBatteryStatus = 3,
+                currentMa = -28.0,
+                onlineSupplies = mapOf("ac" to true),
+            ),
+            30_000L,
+        )
+        assertEquals(PowerSemanticState.TRUE_BYPASS_IDLE, converged.state)
+
+        // 收敛后再出现连续 4 轮 -58mA STATUS=Charging（但 status=3），必须稳态保持 TRUE_BYPASS_IDLE
+        for (offsetSec in listOf(32, 34, 36, 38)) {
+            val glitchAfterIdle = evaluator.evaluate(
+                BatteryTelemetry(
+                    capacityPercent = 67,
+                    status = "Charging",
+                    androidBatteryStatus = 3,
+                    currentMa = -58.0,
+                    onlineSupplies = mapOf("ac" to true),
+                ),
+                offsetSec * 1_000L,
+            )
+            assertEquals(PowerSemanticState.TRUE_BYPASS_IDLE, glitchAfterIdle.state)
+        }
+
+        // 真正的主动充电（status=2，或弱 USB 下 status=2 且 STATUS=Discharging）立即切换为 CHARGING
+        val realCharging = evaluator.evaluate(
+            BatteryTelemetry(
+                capacityPercent = 67,
+                status = "Discharging",
+                androidBatteryStatus = 2,
+                currentMa = 195.0,
+                onlineSupplies = mapOf("ac" to true),
+            ),
+            40_000L,
+        )
+        assertEquals(PowerSemanticState.CHARGING, realCharging.state)
+    }
+
+    @Test
+    fun sustainedLowCurrentCharging_transitionsToChargingAfterConfirmPolls() {
+        val evaluator = IdleBypassEvaluator(IdleEvaluatorConfig(windowDurationSeconds = 30, idleCurrentThresholdMa = 50.0))
+
+        // 无 Battery Service 的新版 ACC：先进入 SETTLING
+        assertEquals(PowerSemanticState.SETTLING, evaluator.evaluate(pluggedTelemetry("Idle", -15.0), 0L).state)
+        // 连续 5 次低电流 STATUS=Charging 视为电量计桶毛刺观察
+        for (step in 1..5) {
+            assertEquals(
+                PowerSemanticState.SETTLING,
+                evaluator.evaluate(pluggedTelemetry("Charging", -60.0), step * 2_000L).state,
+            )
+        }
+        // 连续第 6 次仍为 STATUS=Charging（~12s 持续涓流充电），确认为 CHARGING
+        assertEquals(PowerSemanticState.CHARGING, evaluator.evaluate(pluggedTelemetry("Charging", -60.0), 12_000L).state)
+    }
 }
