@@ -54,7 +54,7 @@ sealed interface ConfigRestoreResult {
 /**
  * 事务式配置安全写入器（ADR-0008、ADR-0015、PLAN §三）：
  * 1. ConfigValidator 显式校验（对齐 write-config 钳位约束与安全白名单）；
- * 2. 读取原 config.txt 并执行双落点备份（filesDir 主 + acc-data 镜像，各滚动 10 份；主备份失败中止写入）；
+ * 2. 读取原 config.txt 并执行双落点备份（filesDir 主 + acc-data 镜像，默认各滚动 5 份；主备份失败中止写入）；
  * 3. 单次同步调用 `acc -s k1=v1 k2=v2 ...` 合并写入；
  * 4. 读回 `acc -sp` 解析并校验本次修改字段是否生效；
  * 5. 若写入或读回校验失败，立即从主备份字节级无损回滚 config.txt 并复核。

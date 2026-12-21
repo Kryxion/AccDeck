@@ -33,8 +33,8 @@ data class DualBackupResult(
 
 /**
  * `config.txt` 双落点滚动备份管理器（ADR-0015）：
- * - 主备份：`filesDir/config_backups/`（免 Root 快速读写，抗 ACC 卸载清空 `acc-data`），滚动保留 10 份；
- * - 次级镜像：`/data/adb/vr25/acc-data/accdeck-backups/`（Root 同步写入，抗重装 AccDeck），滚动保留 10 份；
+ * - 主备份：`filesDir/config_backups/`（免 Root 快速读写，抗 ACC 卸载清空 `acc-data`），默认滚动保留 5 份；
+ * - 次级镜像：`/data/adb/vr25/acc-data/accdeck-backups/`（Root 同步写入，抗重装 AccDeck），默认滚动保留 5 份；
  * - 次级镜像失败不阻断主备份，仅返回告警。
  */
 class ConfigBackupManager(

@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -6,6 +7,14 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
+
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile.isFile) {
+        keystorePropsFile.inputStream().use(::load)
+    }
+}
+val hasKeystoreProps = keystorePropsFile.isFile
 
 android {
     namespace = "io.github.kryxion.accdeck"
@@ -16,7 +25,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 1
-        versionName = "0.1.0-dev"
+        versionName = "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -30,10 +39,38 @@ android {
         includeInBundle = false
     }
 
+    signingConfigs {
+        if (hasKeystoreProps) {
+            create("release") {
+                val storeFilePath = keystoreProps.getProperty("storeFile")?.trim().orEmpty()
+                val storePwd = keystoreProps.getProperty("storePassword").orEmpty()
+                val alias = keystoreProps.getProperty("keyAlias")?.trim().orEmpty()
+                val keyPwd = keystoreProps.getProperty("keyPassword").orEmpty()
+
+                require(storeFilePath.isNotEmpty() && storePwd.isNotEmpty() && alias.isNotEmpty() && keyPwd.isNotEmpty()) {
+                    "keystore.properties is missing required keys (storeFile, storePassword, keyAlias, keyPassword)."
+                }
+
+                val resolvedStoreFile = rootProject.file(storeFilePath)
+                require(resolvedStoreFile.isFile) {
+                    "Release keystore file not found at configured storeFile path: $storeFilePath"
+                }
+
+                storeFile = resolvedStoreFile
+                storePassword = storePwd
+                keyAlias = alias
+                keyPassword = keyPwd
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            if (hasKeystoreProps) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

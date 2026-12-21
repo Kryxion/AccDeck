@@ -1,0 +1,7 @@
+v0.1.0 (Alpha)
+- Rebuilt modern Compose + Material 3 frontend for VR-25/acc (Android 8.0+)
+- Live dashboard with time-based Idle Bypass detection, accd control & one-time charge target
+- Version-adaptive policy editor (supports ACC v2021.08–v2025+) with diff transactional writes & auto-rollback
+- Dual-location rolling config backups & one-tap restore
+- Guarded single-switch acc -t safe test with timeout/cancel auto-recovery
+- Live foreground log stream, 5 theme modes, and Chinese/English language switch

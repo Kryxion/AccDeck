@@ -1,10 +1,13 @@
-AccA is a frontend app for ACC.
-ACC is a completely configurable tool that allows to control how your device charges:
-   - Limit charging at a certain percentage
-   - Shutdown the device when battery is too low (ex 5%)
-   - Control battery temperatures and act accordingly
-   - Schedule operations during night
-   - Slow down charging
-   - and much much more
-You can find instructions for running acc at the [https://github.com/VR-25/acc/blob/master/README.md documentation].
-The app requires root to read and write charging control files.
+AccDeck is a modernized, open-source graphical frontend for VR-25's Advanced Charging Controller (ACC). It is an unofficial fork of MatteCarra/AccA with an independent package name (io.github.kryxion.accdeck) and does not modify or bundle ACC itself.
+
+Requirements:
+- Rooted Android 8.0+ device (Magisk, KernelSU, APatch, FolkPatch, etc.)
+- VR-25/acc already installed (v2021.08+, recommended v2023.10+ / v2024.4+ / v2025+)
+
+Key Features:
+- Live Dashboard: Real-time battery telemetry (current, voltage, temperature), accd daemon control, one-time charge-to-target (80%/90%/100%/custom), and transparent time-based Idle Bypass steady-state detection.
+- Version-Adaptive Policy Editor: Configure capacity limits, charging switches (with lock, custom remarks, and ordering), current/voltage limits, temperature & cooldown cycles, battery stats reset options, and allowlisted boot/plug rules.
+- Safety First: Strict Root Shell input allowlisting & POSIX escaping, synchronous transactional writes with read-back verification and automatic rollback, dual-location rolling config backups, and guarded single-switch safe testing (external power + >=50% battery + user confirmation + auto recovery via acc -e).
+- Live Logs & Personalization: Foreground-only isolated log streaming with automatic background cleanup, sanitized log export, 3 soft color themes + Android 12+ Dynamic Color + custom 4-color palette, and instant Chinese/English language switching.
+
+100% FOSS under GNU GPL-3.0 with no trackers, ads, or proprietary SDKs.
