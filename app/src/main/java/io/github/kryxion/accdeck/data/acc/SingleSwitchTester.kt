@@ -233,11 +233,16 @@ class SingleSwitchTester(
                 warnings += "acc -e 复原返回非零退出码（exit=${enableRes.exitCode}）"
             }
 
-            // 2. 若测试前 accd 正在运行，经官方命令重启 accd
+            // 2. 若测试前 accd 正在运行，经官方命令重启 accd（走独立超时 Shell，防止 acc.lock 异常阻塞共享 Shell）
             if (daemonWasRunning) {
-                val restartRes = shell.exec(commandBuilder.daemonRestart())
-                restarted = restartRes.isSuccess || restartRes.exitCode == 8
-                if (!restarted) {
+                val restartRes = shell.execIsolated(
+                    command = commandBuilder.daemonRestart(),
+                    timeoutMs = DEFAULT_RECOVERY_RESTART_TIMEOUT_MS,
+                )
+                restarted = !restartRes.timedOut && (restartRes.isSuccess || restartRes.exitCode == 8)
+                if (restartRes.timedOut) {
+                    warnings += "acc -D restart 超时（${DEFAULT_RECOVERY_RESTART_TIMEOUT_MS / 1_000L}s），已中止阻塞"
+                } else if (!restarted) {
                     warnings += "acc -D restart 返回非零退出码（exit=${restartRes.exitCode}）"
                 }
             }
@@ -271,6 +276,7 @@ class SingleSwitchTester(
     companion object {
         const val MIN_BATTERY_CAPACITY_PERCENT = 50
         const val DEFAULT_TEST_TIMEOUT_MS = 90_000L
+        const val DEFAULT_RECOVERY_RESTART_TIMEOUT_MS = 15_000L
         const val EXIT_CODE_WORKS_DISCHARGE = 0
         const val EXIT_CODE_FAILED_OR_BLACKLISTED = 10
         const val EXIT_CODE_WORKS_IDLE = 15

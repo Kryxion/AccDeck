@@ -8,14 +8,18 @@ import io.github.kryxion.accdeck.data.local.PreferencesRepository
 import io.github.kryxion.accdeck.data.root.ShellResult
 import io.github.kryxion.accdeck.testing.CasRealDeviceFixtures
 import io.github.kryxion.accdeck.testing.FakeShellExecutor
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -297,6 +301,74 @@ class AccDeckAppViewModelTest {
         advanceUntilIdle()
         assertFalse(vm.uiState.value.chargeOnceBusy)
         assertNull(vm.uiState.value.onceTargetPercent)
+    }
+
+    @Test
+    fun abortSingleSwitchTest_updatesUiImmediatelyAndStopsTimerDuringRecovery() = runTest(testDispatcher) {
+        val recoveryGate = CompletableDeferred<Unit>()
+        val shell = FakeShellExecutor(
+            rootGranted = true,
+            onExec = { cmd ->
+                when {
+                    cmd.contains("[ -f '/dev/.vr25/acc/acc' ]") -> ShellResult(0, listOf("/dev/.vr25/acc/acc"))
+                    cmd == "'/dev/.vr25/acc/acc' -v" -> ShellResult(0, listOf("v2023.10.16 (202310160)"))
+                    cmd == "'/dev/.vr25/acc/acc' -sp" -> ShellResult(0, CasRealDeviceFixtures.ACC_SP_CAS_V2023_10_16.lines())
+                    cmd == "'/dev/.vr25/acc/acc' -i" -> ShellResult(0, CasRealDeviceFixtures.ACC_I_CAS_V2023_10_16.lines())
+                    cmd == "'/dev/.vr25/acc/acc' -D" -> ShellResult(0, emptyList())
+                    cmd == "'/dev/.vr25/acc/acc' -s s:" -> ShellResult(0, listOf("bbc/charging_enabled 1 0"))
+                    cmd.contains("config.txt") && cmd.startsWith("[ -f ") -> ShellResult(0, listOf("pause_capacity=60"))
+                    cmd.contains("base64 -d") -> ShellResult(0, emptyList())
+                    else -> ShellResult(0, emptyList())
+                }
+            },
+            onExecIsolated = { cmd, _ ->
+                when {
+                    cmd.contains(" -t ") -> awaitCancellation()
+                    cmd.contains("-D restart") -> {
+                        // 模拟真机 acc -D restart 耗时期间，界面必须已立即切换为「复原中」且停止计秒
+                        recoveryGate.await()
+                        ShellResult(0, emptyList())
+                    }
+                    else -> ShellResult(0, emptyList())
+                }
+            },
+        )
+
+        val vm = createViewModel(shell, pollIntervalMs = 60_000L)
+        vm.onForegroundChanged(false)
+        advanceUntilIdle()
+
+        vm.openSingleSwitchTestDialog()
+        vm.setSwitchTestPresenceConfirmed(true)
+        vm.startSingleSwitchTest()
+        advanceTimeBy(4_000L)
+        runCurrent()
+
+        assertTrue(vm.uiState.value.switchTestDialog.isRunning)
+        assertFalse(vm.uiState.value.switchTestDialog.isCancelling)
+        val elapsedAtAbort = vm.uiState.value.switchTestDialog.elapsedSeconds
+        assertTrue(elapsedAtAbort >= 3)
+
+        // 点击「取消并复原」：0ms 立即进入 isCancelling=true、切文案、停计时器
+        vm.abortSingleSwitchTest()
+        assertTrue(vm.uiState.value.switchTestDialog.isRunning)
+        assertTrue(vm.uiState.value.switchTestDialog.isCancelling)
+        assertTrue(vm.uiState.value.switchTestDialog.statusText.contains("正在取消"))
+
+        // 复原仍在执行期间推进 5s：秒数不得继续增长，且重复点击幂等忽略
+        advanceTimeBy(5_000L)
+        runCurrent()
+        assertEquals(elapsedAtAbort, vm.uiState.value.switchTestDialog.elapsedSeconds)
+        vm.abortSingleSwitchTest()
+        assertTrue(vm.uiState.value.switchTestDialog.isCancelling)
+
+        // 放行 acc -D restart 复原完成 -> 收敛终态
+        recoveryGate.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.switchTestDialog.isRunning)
+        assertFalse(vm.uiState.value.switchTestDialog.isCancelling)
+        assertEquals("已取消并完成安全复原", vm.uiState.value.switchTestDialog.statusText)
+        assertTrue(vm.uiState.value.logs.any { it.level == LogLevel.WARN && it.message.contains("用户取消") })
     }
 
     @Test

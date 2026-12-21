@@ -163,6 +163,7 @@
     <string name="cfg_test_guard_timeout">超时（90s）或取消自动经 acc -e 复原</string>
     <string name="cfg_test_confirm_text">我已在场确认：测试期间不拔线，知晓异常开关可能存在锁充风险，仅测试当前单条开关。</string>
     <string name="cfg_test_abort">取消并复原</string>
+    <string name="cfg_test_aborting">复原中…</string>
     <string name="cfg_test_start">开始单开关测试</string>
 
     <!-- 日志页 -->

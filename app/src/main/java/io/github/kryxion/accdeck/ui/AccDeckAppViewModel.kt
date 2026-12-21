@@ -79,6 +79,7 @@ data class SwitchTestDialogState(
     val userPresenceConfirmed: Boolean = false,
     val violations: List<SwitchTestGuardViolation> = emptyList(),
     val isRunning: Boolean = false,
+    val isCancelling: Boolean = false,
     val elapsedSeconds: Int = 0,
     val statusText: String = "",
     val hintText: String = "",
@@ -158,6 +159,7 @@ class AccDeckAppViewModel(
     private var pollJob: Job? = null
     private var logStreamJob: Job? = null
     private var switchTestJob: Job? = null
+    private var switchTestTimerJob: Job? = null
     private var toastJob: Job? = null
     private var floatBarJob: Job? = null
     private var ringFadeJob: Job? = null
@@ -1026,13 +1028,15 @@ class AccDeckAppViewModel(
         val cur = _uiState.value
         val installation = (cur.gate as? AppGateState.Ready)?.installation ?: return
         val dlg = cur.switchTestDialog
-        if (dlg.isRunning || dlg.violations.isNotEmpty() || !dlg.userPresenceConfirmed) return
+        if (dlg.isRunning || dlg.isCancelling || dlg.violations.isNotEmpty() || !dlg.userPresenceConfirmed) return
 
+        switchTestTimerJob?.cancel()
         switchTestJob?.cancel()
         _uiState.update {
             it.copy(
                 switchTestDialog = dlg.copy(
                     isRunning = true,
+                    isCancelling = false,
                     elapsedSeconds = 0,
                     statusText = "写前备份完成，正在测试开关...",
                     hintText = "等待返回退出码（15 旁路 / 0 断充 / 10 失败）",
@@ -1041,13 +1045,15 @@ class AccDeckAppViewModel(
         }
         appendLog(LogLevel.INFO, "SingleSwitchTester: 执行 acc -t ${dlg.targetSpec.toRawSwitchExpression()}")
 
-        val timerJob = viewModelScope.launch {
+        switchTestTimerJob = viewModelScope.launch {
             var sec = 0
             while (isActive && sec < 90) {
                 delay(1_000L)
                 sec += 1
                 _uiState.update { state ->
-                    if (!state.switchTestDialog.isRunning) return@update state
+                    if (!state.switchTestDialog.isRunning || state.switchTestDialog.isCancelling) {
+                        return@update state
+                    }
                     state.copy(switchTestDialog = state.switchTestDialog.copy(elapsedSeconds = sec))
                 }
             }
@@ -1060,7 +1066,8 @@ class AccDeckAppViewModel(
                     spec = dlg.targetSpec,
                     userPresenceConfirmed = dlg.userPresenceConfirmed,
                 )
-                timerJob.cancel()
+                switchTestTimerJob?.cancel()
+                switchTestTimerJob = null
                 val (statusText, hintText, logLevel, toast) = when (res) {
                     is SingleSwitchTestResult.WorksWithIdle -> Quadruple(
                         "测试通过 · 退出码 ${res.exitCode}（支持真旁路）",
@@ -1105,20 +1112,22 @@ class AccDeckAppViewModel(
                     state.copy(
                         switchTestDialog = state.switchTestDialog.copy(
                             isRunning = false,
+                            isCancelling = false,
                             statusText = statusText,
                             hintText = hintText,
                         ),
                     )
                 }
             } catch (ce: CancellationException) {
-                timerJob.cancel()
+                switchTestTimerJob?.cancel()
+                switchTestTimerJob = null
                 appendLog(LogLevel.WARN, "SingleSwitchTester: 用户取消 → 已触发 acc -e 官方复原")
                 showToast("已取消测试并安全复原开关")
                 _uiState.update { state ->
                     state.copy(
                         switchTestDialog = state.switchTestDialog.copy(
                             isRunning = false,
-                            elapsedSeconds = 0,
+                            isCancelling = false,
                             statusText = "已取消并完成安全复原",
                             hintText = "已经 acc -e 官方命令复原开关",
                         ),
@@ -1130,6 +1139,20 @@ class AccDeckAppViewModel(
     }
 
     fun abortSingleSwitchTest() {
+        val dlg = _uiState.value.switchTestDialog
+        if (!dlg.isRunning || dlg.isCancelling) return
+        // 0ms 即时停止计时器并进入「复原中」反馈，避免 NonCancellable 复原阶段（~10-15s）界面无响应与重复点击
+        switchTestTimerJob?.cancel()
+        switchTestTimerJob = null
+        _uiState.update { state ->
+            state.copy(
+                switchTestDialog = state.switchTestDialog.copy(
+                    isCancelling = true,
+                    statusText = "正在取消并经 acc -e 复原…",
+                    hintText = "正在终止测试进程、重启 accd 并核对原开关，请勿拔线",
+                ),
+            )
+        }
         switchTestJob?.cancel()
         switchTestJob = null
     }
@@ -1360,6 +1383,7 @@ class AccDeckAppViewModel(
         super.onCleared()
         stopPolling()
         stopLogStream()
+        switchTestTimerJob?.cancel()
         switchTestJob?.cancel()
     }
 

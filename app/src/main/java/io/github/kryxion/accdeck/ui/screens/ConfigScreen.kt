@@ -1232,7 +1232,8 @@ private fun SingleSwitchTestBottomSheet(
 
     val pluggedOk = SwitchTestGuardViolation.NOT_PLUGGED_IN !in dialogState.violations
     val batteryOk = SwitchTestGuardViolation.BATTERY_BELOW_50_PERCENT !in dialogState.violations
-    val canStart = !dialogState.isRunning && dialogState.userPresenceConfirmed && dialogState.violations.isEmpty()
+    val busyOrCancelling = dialogState.isRunning || dialogState.isCancelling
+    val canStart = !busyOrCancelling && dialogState.userPresenceConfirmed && dialogState.violations.isEmpty()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1314,7 +1315,7 @@ private fun SingleSwitchTestBottomSheet(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .background(AccDeckStatusColors.Settling.bg)
-                    .clickable(enabled = !dialogState.isRunning) {
+                    .clickable(enabled = !busyOrCancelling) {
                         onSetPresence(!dialogState.userPresenceConfirmed)
                     }
                     .padding(horizontal = 10.dp, vertical = 10.dp),
@@ -1323,7 +1324,7 @@ private fun SingleSwitchTestBottomSheet(
             ) {
                 Checkbox(
                     checked = dialogState.userPresenceConfirmed,
-                    onCheckedChange = { if (!dialogState.isRunning) onSetPresence(it) },
+                    onCheckedChange = { if (!busyOrCancelling) onSetPresence(it) },
                     colors = CheckboxDefaults.colors(checkedColor = colors.accentStroke),
                     modifier = Modifier.size(20.dp),
                 )
@@ -1392,14 +1393,21 @@ private fun SingleSwitchTestBottomSheet(
                             SoftPillButton(
                                 onClick = onAbort,
                                 style = SoftPillStyle.SURFACE,
+                                enabled = !dialogState.isCancelling,
                                 small = true,
                                 contentPadding = PaddingValues(horizontal = 11.dp, vertical = 5.dp),
                             ) {
                                 Text(
-                                    text = stringResource(R.string.cfg_test_abort),
+                                    text = stringResource(
+                                        if (dialogState.isCancelling) {
+                                            R.string.cfg_test_aborting
+                                        } else {
+                                            R.string.cfg_test_abort
+                                        },
+                                    ),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = colors.textPrimary,
+                                    color = if (dialogState.isCancelling) colors.textMuted else colors.textPrimary,
                                 )
                             }
                         }

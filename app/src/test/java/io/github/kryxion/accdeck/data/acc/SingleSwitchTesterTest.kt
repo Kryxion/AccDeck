@@ -110,8 +110,12 @@ class SingleSwitchTesterTest {
                     else -> ShellResult(0, emptyList())
                 }
             },
-            onExecIsolated = { _, _ ->
-                ShellResult(exitCode = 124, stdout = listOf("testing..."), timedOut = true)
+            onExecIsolated = { cmd, _ ->
+                if (cmd.contains(" -t ")) {
+                    ShellResult(exitCode = 124, stdout = listOf("testing..."), timedOut = true)
+                } else {
+                    ShellResult(0, emptyList())
+                }
             },
         )
         val builder = AccCommandBuilder("/dev/.vr25/acc/acc")
@@ -126,9 +130,14 @@ class SingleSwitchTesterTest {
         assertTrue(recovered.daemonRestarted)
         assertTrue(recovered.switchRestored)
 
-        // 核验严格通过官方 CLI：acc -e -> acc -D restart -> acc -s charging_switch=...
+        // 核验严格通过官方 CLI：acc -e -> acc -D restart (独立超时 Shell) -> acc -s charging_switch=...
         assertTrue(shell.executedCommands.any { it == "'/dev/.vr25/acc/acc' -e" })
-        assertTrue(shell.executedCommands.any { it == "'/dev/.vr25/acc/acc' -D restart" })
+        assertTrue(
+            shell.isolatedCommands.any {
+                it.first == "'/dev/.vr25/acc/acc' -D restart" &&
+                    it.second == SingleSwitchTester.DEFAULT_RECOVERY_RESTART_TIMEOUT_MS
+            },
+        )
         assertTrue(shell.executedCommands.any { it.contains("'charging_switch=battery/input_suspend 0 1 main/cool_mode 0 1 --'") })
         assertNoDirectSysfsWrites(shell.executedCommands + shell.isolatedCommands.map { it.first })
     }
@@ -145,8 +154,12 @@ class SingleSwitchTesterTest {
                     else -> ShellResult(0, emptyList())
                 }
             },
-            onExecIsolated = { _, _ ->
-                throw CancellationException("user cancelled switch test")
+            onExecIsolated = { cmd, _ ->
+                if (cmd.contains(" -t ")) {
+                    throw CancellationException("user cancelled switch test")
+                } else {
+                    ShellResult(0, emptyList())
+                }
             },
         )
         val builder = AccCommandBuilder("/dev/.vr25/acc/acc")
@@ -162,8 +175,52 @@ class SingleSwitchTesterTest {
 
         assertTrue(caughtCancellation)
         assertTrue(shell.executedCommands.any { it == "'/dev/.vr25/acc/acc' -e" })
-        assertTrue(shell.executedCommands.any { it == "'/dev/.vr25/acc/acc' -D restart" })
+        assertTrue(
+            shell.isolatedCommands.any {
+                it.first == "'/dev/.vr25/acc/acc' -D restart" &&
+                    it.second == SingleSwitchTester.DEFAULT_RECOVERY_RESTART_TIMEOUT_MS
+            },
+        )
         assertNoDirectSysfsWrites(shell.executedCommands + shell.isolatedCommands.map { it.first })
+    }
+
+    @Test
+    fun recovery_restartTimeoutRecordsWarningAndStillRestoresOriginalSwitch() = runTest {
+        var spReadCount = 0
+        val shell = FakeShellExecutor(
+            onExec = { cmd ->
+                when {
+                    cmd.endsWith(" -i") -> ShellResult(0, listOf("level 75%", "status Charging", "usb/online 1"))
+                    cmd.endsWith(" -sp") -> {
+                        spReadCount++
+                        if (spReadCount == 1) {
+                            ShellResult(0, AccFixtures.CONFIG_V2025_5_18_DEV.lines())
+                        } else {
+                            ShellResult(0, listOf("charging_switch=\"\""))
+                        }
+                    }
+                    cmd.endsWith(" -D") -> ShellResult(0, listOf("accd is running"))
+                    cmd.contains("config.txt") -> ShellResult(0, listOf("configVerCode=202505180"))
+                    else -> ShellResult(0, emptyList())
+                }
+            },
+            onExecIsolated = { _, _ ->
+                // 测试与复原重启均超时：不得阻塞，且继续核对并回写原开关
+                ShellResult(exitCode = 124, stdout = emptyList(), timedOut = true)
+            },
+        )
+        val builder = AccCommandBuilder("/dev/.vr25/acc/acc")
+        val backupManager = ConfigBackupManager(File(tempFolder.root, "restart_timeout"), shell, builder)
+        val tester = SingleSwitchTester(shell, builder, backupManager)
+
+        val result = tester.testSingleSwitch(validSingleSwitch, userPresenceConfirmed = true, timeoutMs = 5_000L)
+
+        assertTrue(result is SingleSwitchTestResult.TimedOutAndRecovered)
+        val recovery = (result as SingleSwitchTestResult.TimedOutAndRecovered).recovery
+        assertTrue(recovery.enableChargingExecuted)
+        assertFalse(recovery.daemonRestarted)
+        assertTrue(recovery.switchRestored)
+        assertTrue(recovery.warnings.any { it.contains("acc -D restart 超时") })
     }
 
     private fun assertNoDirectSysfsWrites(commands: List<String>) {

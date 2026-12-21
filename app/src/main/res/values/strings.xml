@@ -163,6 +163,7 @@
     <string name="cfg_test_guard_timeout">Auto-recovers via acc -e on 90s timeout or cancel</string>
     <string name="cfg_test_confirm_text">I am present: I will keep power connected during the test and understand faulty switches may affect charging.</string>
     <string name="cfg_test_abort">Cancel &amp; recover</string>
+    <string name="cfg_test_aborting">Recovering…</string>
     <string name="cfg_test_start">Start safe test</string>
 
     <!-- Logs -->
